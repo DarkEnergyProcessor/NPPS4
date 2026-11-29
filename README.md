@@ -150,9 +150,8 @@ newly-provided public key.
 Database
 -----
 
-SQLite3 is a safe choice if you don't need performance as it's already a part of NPPS4 required dependencies. This is
-suitable if you just play alone or with few friends. With the NPPS4 default configuration, the database will be stored
-in `data/main.sqlite3`.
+SQLite3 is a safe choice if you don't need performance as it's always available. This is suitable if you just play
+alone or with few friends. With the NPPS4 default configuration, the database will be stored in `data/main.sqlite3`.
 
 However, if you plan opening server for lots of people, SQLite3 won't suffice. You'd need something better like
 PostgreSQL or MySQL. If installing manually, you need to install these additional dependencies:
@@ -167,9 +166,9 @@ PostgreSQL or MySQL. If installing manually, you need to install these additiona
 > Please consult [SQLAlchemy supported database backends](https://docs.sqlalchemy.org/en/21/dialects/) for more
 > information.
 
-If you're using the Docker images, only PostgreSQL (`psycopg`) is available. If you use/need other database support,
-you need to derive the build image and install it. Consider using the provided example Docker Compose for easier
-configuration.
+If you're using the Docker images, only SQLite3, PostgreSQL (`psycopg`), and MySQL (`asyncmy`) is available. If you
+use/need other database support, you need to derive the build image and install it. Consider using the provided
+example Docker Compose for easier configuration.
 
 Running
 -----
