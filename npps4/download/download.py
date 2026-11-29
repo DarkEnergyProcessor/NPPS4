@@ -46,12 +46,20 @@ def get_db_path(name: str):
     return CURRENT_BACKEND.get_db_path(name)
 
 
+def _fix_platform(p: idoltype.PlatformType):
+    match p:
+        case idoltype.PlatformType.Unknown | idoltype.PlatformType.Win32:
+            return idoltype.PlatformType.iOS
+        case _:
+            return p
+
+
 async def get_update_files(
     request: fastapi.Request, platform: idoltype.PlatformType, from_client_version: tuple[int, int]
 ):
     global CURRENT_BACKEND
     assert CURRENT_BACKEND is not None
-    return await CURRENT_BACKEND.get_update_files(request, platform, from_client_version)
+    return await CURRENT_BACKEND.get_update_files(request, _fix_platform(platform), from_client_version)
 
 
 async def get_batch_files(
@@ -59,7 +67,7 @@ async def get_batch_files(
 ):
     global CURRENT_BACKEND
     assert CURRENT_BACKEND is not None
-    return await CURRENT_BACKEND.get_batch_files(request, platform, package_type, exclude)
+    return await CURRENT_BACKEND.get_batch_files(request, _fix_platform(platform), package_type, exclude)
 
 
 async def get_single_package(
@@ -67,13 +75,13 @@ async def get_single_package(
 ):
     global CURRENT_BACKEND
     assert CURRENT_BACKEND is not None
-    return await CURRENT_BACKEND.get_single_package(request, platform, package_type, package_id)
+    return await CURRENT_BACKEND.get_single_package(request, _fix_platform(platform), package_type, package_id)
 
 
 async def get_raw_files(request: fastapi.Request, platform: idoltype.PlatformType, files: list[str]):
     global CURRENT_BACKEND
     assert CURRENT_BACKEND is not None
-    return await CURRENT_BACKEND.get_raw_files(request, platform, files)
+    return await CURRENT_BACKEND.get_raw_files(request, _fix_platform(platform), files)
 
 
 CURRENT_BACKEND.initialize()

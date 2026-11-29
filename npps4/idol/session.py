@@ -102,7 +102,7 @@ class SchoolIdolParams(BasicSchoolIdolContext):
     ):
         util.log(authorize)
         authorize_parsed = dict(urllib.parse.parse_qsl(authorize))
-        if authorize_parsed.get("consumerKey") != "lovelive_test":
+        if authorize_parsed.get("consumerKey") != config.get_consumer_key():
             raise fastapi.HTTPException(422, detail="Invalid consumerKey")
 
         cv_parsed = client_version.split(".", 1)

@@ -9,8 +9,11 @@ class Language(str, enum.Enum):
 
 
 class PlatformType(enum.IntEnum):
+    Unknown = 0
     iOS = 1
     Android = 2
+    Win32 = 3
+    """Deprecated. Prefer using Unknown."""
 
 
 class XMCVerifyMode(enum.IntEnum):
