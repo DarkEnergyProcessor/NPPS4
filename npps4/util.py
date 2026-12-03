@@ -196,6 +196,13 @@ def default[T](v: T | None, d: T, /):
 
 
 def copy_attr(src: pydantic.BaseModel, dst: pydantic.BaseModel):
-    keys = itertools.chain(src.__class__.model_fields.keys(), src.model_computed_fields.keys())
+    keys = itertools.chain(src.__class__.model_fields.keys(), type(src).model_computed_fields.keys())
     for k in keys:
         setattr(dst, k, getattr(src, k))
+
+
+def search[T, U](objlist: collections.abc.Sequence[T], filter: Callable[[T], bool], fallback: U = -1) -> int | U:
+    for i, obj in enumerate(objlist):
+        if filter(obj):
+            return i
+    return -1
