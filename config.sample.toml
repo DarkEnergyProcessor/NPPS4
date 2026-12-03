@@ -30,7 +30,7 @@ server_private_key = "default_server_key.pem"
 # If your server private key password is encrypted, specify it here.
 # Alternatively, the environment variable "NPPS_KEY_PASSWORD" takes precedence
 # over this value.
-# IF your private key is not encrypted, specify empty string.
+# If your private key is not encrypted, specify empty string.
 # Environment Variable: NPPS4_CONFIG_MAIN_PKEYPASS (or) NPPS_KEY_PASSWORD
 server_private_key_password = ""
 
@@ -47,6 +47,13 @@ session_expiry = 259200
 # with the unmodified beatmap data but increase the database size.
 # Environment Variable: NPPS4_CONFIG_MAIN_SAVENOTESLIST
 save_notes_list = false
+
+# NPPS4 ships with baseline server data, baked into the Python script.
+# However, for flexibility, the baseline server data can be overridden.
+# This specify where that override file reside, in YAML for easy modification.
+# Paths are relative to the data directory (see `data_directory` entry above)
+# Environment Variable: NPPS4_CONFIG_MAIN_SVDATAOVERRIDE
+server_data_override = "server_data_override.yml"
 
 [database]
 # This is database-related configuration.

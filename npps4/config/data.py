@@ -45,6 +45,9 @@ class _Main(pydantic.BaseModel):
     save_notes_list: Annotated[
         int, pydantic.Field(validation_alias=pydantic.AliasChoices("save_notes_list", "savenoteslist"))
     ] = False
+    server_data_override: Annotated[
+        str, pydantic.Field(validation_alias=pydantic.AliasChoices("server_data_override", "svdataoverride"))
+    ] = "server_data_override.yml"
 
 
 class _Database(pydantic.BaseModel):

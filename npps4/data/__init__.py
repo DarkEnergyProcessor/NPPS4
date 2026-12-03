@@ -1,6 +1,10 @@
 import dataclasses
+import pathlib
+
+import yaml
 
 from . import baseline
+from . import merger
 from . import schema
 from .. import util
 from ..system import item_model
@@ -37,14 +41,33 @@ def ensure_no_conflict[T: schema.HasIDString, E: Exception](
 
 
 server_data: ServerData | None = None
+_last_override_mtime: int | None = None
 
 
-def get():
-    global server_data
+def get() -> ServerData:
+    from ..config import config
 
-    if server_data is None:
+    global server_data, _last_override_mtime
+
+    override_path = pathlib.Path(config.get_data_directory()) / config.CONFIG_DATA.main.server_data_override
+    try:
+        override_mtime = override_path.stat().st_mtime_ns
+    except FileNotFoundError:
+        override_mtime = None
+
+    if server_data is None or override_mtime != _last_override_mtime:
         try:
             serialized_data = baseline.server_data.model_copy(deep=True)
+            if override_mtime is not None:
+                try:
+                    override_text = override_path.read_text(encoding="utf-8")
+                except FileNotFoundError:
+                    override_mtime = None
+                else:
+                    override = yaml.safe_load(override_text)
+                    if override is not None:
+                        merger.merge(serialized_data, merger.SerializedServerDataDiff.model_validate(override))
+
             new_server_data = ServerData(
                 json_schema_link=serialized_data.json_schema_link,
                 badwords=serialized_data.badwords,
@@ -62,13 +85,10 @@ def get():
                 sticker_shop=ensure_no_conflict(serialized_data.sticker_shop),
             )
             server_data = new_server_data
+            _last_override_mtime = override_mtime
         except Exception as e:
-            if isinstance(e, KeyboardInterrupt):
-                raise e from None
-            elif server_data is None:
+            if server_data is None:
                 raise
             util.log("Cannot load new data, using old data for now", util.logging.ERROR, e)
-        finally:
-            pass
 
     return server_data
