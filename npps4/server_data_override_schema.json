@@ -1,0 +1,1035 @@
+{
+	"$defs": {
+		"ADD_TYPE": {
+			"enum": [
+				0,
+				1000,
+				1001,
+				1002,
+				3000,
+				3001,
+				3002,
+				3003,
+				3004,
+				3005,
+				3006,
+				3007,
+				3008,
+				3009,
+				5000,
+				5100,
+				5200,
+				5300,
+				5330,
+				5340,
+				5400,
+				5410,
+				5500,
+				5600,
+				6100,
+				6200,
+				6300,
+				7000,
+				7500,
+				8000,
+				10000,
+				11000,
+				12000,
+				14000,
+				50000
+			],
+			"title": "ADD_TYPE",
+			"type": "integer"
+		},
+		"AchievementRewardModify": {
+			"properties": {
+				"achievement_id": {
+					"title": "Achievement Id",
+					"type": "integer"
+				},
+				"mode": {
+					"default": "add",
+					"enum": [
+						"add",
+						"replace",
+						"remove"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"rewards": {
+					"items": {
+						"$ref": "#/$defs/BaseItem"
+					},
+					"title": "Rewards",
+					"type": "array"
+				}
+			},
+			"required": [
+				"achievement_id"
+			],
+			"title": "AchievementRewardModify",
+			"type": "object"
+		},
+		"AddOrRemove_int_": {
+			"properties": {
+				"add": {
+					"items": {
+						"type": "integer"
+					},
+					"title": "Add",
+					"type": "array",
+					"uniqueItems": true
+				},
+				"remove": {
+					"items": {
+						"type": "integer"
+					},
+					"title": "Remove",
+					"type": "array",
+					"uniqueItems": true
+				}
+			},
+			"title": "AddOrRemove[int]",
+			"type": "object"
+		},
+		"AddOrRemove_str_": {
+			"properties": {
+				"add": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Add",
+					"type": "array",
+					"uniqueItems": true
+				},
+				"remove": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Remove",
+					"type": "array",
+					"uniqueItems": true
+				}
+			},
+			"title": "AddOrRemove[str]",
+			"type": "object"
+		},
+		"BaseItem": {
+			"properties": {
+				"add_type": {
+					"$ref": "#/$defs/ADD_TYPE"
+				},
+				"item_id": {
+					"title": "Item Id",
+					"type": "integer"
+				},
+				"amount": {
+					"default": 1,
+					"title": "Amount",
+					"type": "integer"
+				},
+				"extra_data": {
+					"anyOf": [
+						{
+							"additionalProperties": true,
+							"type": "object"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Extra Data"
+				}
+			},
+			"required": [
+				"add_type",
+				"item_id"
+			],
+			"title": "BaseItem",
+			"type": "object"
+		},
+		"BaseItemWithWeight": {
+			"properties": {
+				"add_type": {
+					"$ref": "#/$defs/ADD_TYPE"
+				},
+				"item_id": {
+					"title": "Item Id",
+					"type": "integer"
+				},
+				"amount": {
+					"default": 1,
+					"title": "Amount",
+					"type": "integer"
+				},
+				"extra_data": {
+					"anyOf": [
+						{
+							"additionalProperties": true,
+							"type": "object"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Extra Data"
+				},
+				"weight": {
+					"title": "Weight",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"add_type",
+				"item_id",
+				"weight"
+			],
+			"title": "BaseItemWithWeight",
+			"type": "object"
+		},
+		"ExchangeCost": {
+			"properties": {
+				"rarity": {
+					"title": "Rarity",
+					"type": "integer"
+				},
+				"cost": {
+					"title": "Cost",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"rarity",
+				"cost"
+			],
+			"title": "ExchangeCost",
+			"type": "object"
+		},
+		"LiveEffortRewardDropsDiff": {
+			"properties": {
+				"live_effort_point_box_spec_id": {
+					"title": "Live Effort Point Box Spec Id",
+					"type": "integer"
+				},
+				"mode": {
+					"default": "add",
+					"enum": [
+						"add",
+						"replace",
+						"remove"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"drops": {
+					"items": {
+						"$ref": "#/$defs/BaseItemWithWeight"
+					},
+					"title": "Drops",
+					"type": "array"
+				}
+			},
+			"required": [
+				"live_effort_point_box_spec_id"
+			],
+			"title": "LiveEffortRewardDropsDiff",
+			"type": "object"
+		},
+		"LiveSpecificLiveUnitDropDiff": {
+			"properties": {
+				"live_setting_id": {
+					"title": "Live Setting Id",
+					"type": "integer"
+				},
+				"mode": {
+					"default": "update",
+					"enum": [
+						"update",
+						"remove"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"drops": {
+					"items": {
+						"$ref": "#/$defs/LiveUnitDrop"
+					},
+					"title": "Drops",
+					"type": "array"
+				}
+			},
+			"required": [
+				"live_setting_id"
+			],
+			"title": "LiveSpecificLiveUnitDropDiff",
+			"type": "object"
+		},
+		"LiveUnitDrop": {
+			"properties": {
+				"unit_id": {
+					"title": "Unit Id",
+					"type": "integer"
+				},
+				"weight": {
+					"title": "Weight",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"unit_id",
+				"weight"
+			],
+			"title": "LiveUnitDrop",
+			"type": "object"
+		},
+		"LiveUnitDropChanceDiff": {
+			"properties": {
+				"common": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Common"
+				},
+				"live_specific": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Live Specific"
+				}
+			},
+			"title": "LiveUnitDropChanceDiff",
+			"type": "object"
+		},
+		"SECRETBOX_ANIMATION_TYPE": {
+			"enum": [
+				1,
+				2,
+				3,
+				4,
+				5,
+				6,
+				7
+			],
+			"title": "SECRETBOX_ANIMATION_TYPE",
+			"type": "integer"
+		},
+		"SECRETBOX_BUTTON_TYPE": {
+			"enum": [
+				1,
+				2,
+				3,
+				4,
+				5,
+				6,
+				7,
+				8,
+				9,
+				10,
+				11,
+				12,
+				13,
+				14,
+				15,
+				16,
+				17,
+				18,
+				19
+			],
+			"title": "SECRETBOX_BUTTON_TYPE",
+			"type": "integer"
+		},
+		"SECRETBOX_COST_TYPE": {
+			"enum": [
+				0,
+				3001,
+				1000,
+				3002,
+				100,
+				3000
+			],
+			"title": "SECRETBOX_COST_TYPE",
+			"type": "integer"
+		},
+		"SECRETBOX_LAYOUT_TYPE": {
+			"enum": [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5,
+				6,
+				8,
+				9,
+				10
+			],
+			"title": "SECRETBOX_LAYOUT_TYPE",
+			"type": "integer"
+		},
+		"SecretboxButton": {
+			"properties": {
+				"name": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name"
+				},
+				"name_en": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name En"
+				},
+				"button_type": {
+					"$ref": "#/$defs/SECRETBOX_BUTTON_TYPE"
+				},
+				"costs": {
+					"items": {
+						"$ref": "#/$defs/SecretboxCost"
+					},
+					"title": "Costs",
+					"type": "array"
+				},
+				"unit_count": {
+					"title": "Unit Count",
+					"type": "integer"
+				},
+				"guarantee_specific_rarity_amount": {
+					"default": 0,
+					"title": "Guarantee Specific Rarity Amount",
+					"type": "integer"
+				},
+				"guaranteed_rarity": {
+					"default": 0,
+					"title": "Guaranteed Rarity",
+					"type": "integer"
+				},
+				"rate_modifier": {
+					"anyOf": [
+						{
+							"items": {
+								"type": "integer"
+							},
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Rate Modifier"
+				},
+				"balloon_asset": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Balloon Asset"
+				},
+				"balloon_asset_en": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Balloon Asset En"
+				}
+			},
+			"required": [
+				"button_type",
+				"costs",
+				"unit_count"
+			],
+			"title": "SecretboxButton",
+			"type": "object"
+		},
+		"SecretboxCost": {
+			"properties": {
+				"cost_type": {
+					"$ref": "#/$defs/SECRETBOX_COST_TYPE"
+				},
+				"cost_item_id": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Cost Item Id"
+				},
+				"cost_amount": {
+					"title": "Cost Amount",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"cost_type",
+				"cost_amount"
+			],
+			"title": "SecretboxCost",
+			"type": "object"
+		},
+		"SecretboxDataDiff": {
+			"properties": {
+				"id_string": {
+					"title": "Id String",
+					"type": "string"
+				},
+				"mode": {
+					"default": "update",
+					"enum": [
+						"update",
+						"remove"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"name": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name"
+				},
+				"name_en": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name En"
+				},
+				"member_category": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Member Category"
+				},
+				"secretbox_type": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SECRETBOX_LAYOUT_TYPE"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"parcel_type": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Parcel Type"
+				},
+				"order": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Order"
+				},
+				"start_time": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Start Time"
+				},
+				"end_time": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "End Time"
+				},
+				"achievement_secretbox_id": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Achievement Secretbox Id"
+				},
+				"add_gauge": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Add Gauge"
+				},
+				"free_once_a_day_display": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SecretboxCost"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"buttons": {
+					"anyOf": [
+						{
+							"items": {
+								"$ref": "#/$defs/SecretboxButton"
+							},
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Buttons"
+				},
+				"animation_layout_type": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SECRETBOX_ANIMATION_TYPE"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"animation_asset_layout": {
+					"anyOf": [
+						{
+							"items": {
+								"type": "string"
+							},
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Animation Asset Layout"
+				},
+				"animation_asset_layout_en": {
+					"anyOf": [
+						{
+							"items": {
+								"anyOf": [
+									{
+										"type": "string"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Animation Asset Layout En"
+				},
+				"menu_asset": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Menu Asset"
+				},
+				"menu_asset_en": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Menu Asset En"
+				},
+				"rarity_update": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SecretboxRarityRateOrPoolChange"
+						},
+						{
+							"$ref": "#/$defs/SecretboxRarityOverride"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Rarity Update"
+				}
+			},
+			"required": [
+				"id_string"
+			],
+			"title": "SecretboxDataDiff",
+			"type": "object"
+		},
+		"SecretboxRarityOverride": {
+			"properties": {
+				"mode": {
+					"const": "override",
+					"title": "Mode",
+					"type": "string"
+				},
+				"rarity_names": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Rarity Names",
+					"type": "array"
+				},
+				"rarity_rates": {
+					"items": {
+						"type": "integer"
+					},
+					"title": "Rarity Rates",
+					"type": "array"
+				},
+				"rarity_pools": {
+					"items": {
+						"items": {
+							"type": "integer"
+						},
+						"type": "array"
+					},
+					"title": "Rarity Pools",
+					"type": "array"
+				}
+			},
+			"required": [
+				"mode",
+				"rarity_names",
+				"rarity_rates",
+				"rarity_pools"
+			],
+			"title": "SecretboxRarityOverride",
+			"type": "object"
+		},
+		"SecretboxRarityRateOrPoolChange": {
+			"properties": {
+				"mode": {
+					"const": "update",
+					"title": "Mode",
+					"type": "string"
+				},
+				"rarity_rates": {
+					"additionalProperties": {
+						"type": "integer"
+					},
+					"title": "Rarity Rates",
+					"type": "object"
+				},
+				"rarity_pools": {
+					"additionalProperties": {
+						"$ref": "#/$defs/SetDiff_int_"
+					},
+					"title": "Rarity Pools",
+					"type": "object"
+				}
+			},
+			"required": [
+				"mode"
+			],
+			"title": "SecretboxRarityRateOrPoolChange",
+			"type": "object"
+		},
+		"SetDiff_int_": {
+			"anyOf": [
+				{
+					"items": {
+						"type": "integer"
+					},
+					"type": "array",
+					"uniqueItems": true
+				},
+				{
+					"$ref": "#/$defs/AddOrRemove_int_"
+				}
+			]
+		},
+		"SetDiff_str_": {
+			"anyOf": [
+				{
+					"items": {
+						"type": "string"
+					},
+					"type": "array",
+					"uniqueItems": true
+				},
+				{
+					"$ref": "#/$defs/AddOrRemove_str_"
+				}
+			]
+		},
+		"StickerShopDiff": {
+			"properties": {
+				"id_string": {
+					"title": "Id String",
+					"type": "string"
+				},
+				"mode": {
+					"default": "update",
+					"enum": [
+						"update",
+						"remove"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"add_type": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ADD_TYPE"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"item_id": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Item Id"
+				},
+				"amount": {
+					"default": 1,
+					"title": "Amount",
+					"type": "integer"
+				},
+				"extra_data": {
+					"anyOf": [
+						{
+							"additionalProperties": true,
+							"type": "object"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Extra Data"
+				},
+				"name": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name"
+				},
+				"name_en": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name En"
+				},
+				"costs": {
+					"anyOf": [
+						{
+							"items": {
+								"$ref": "#/$defs/ExchangeCost"
+							},
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Costs"
+				},
+				"limit": {
+					"default": 0,
+					"title": "Limit",
+					"type": "integer"
+				},
+				"end_time": {
+					"default": 0,
+					"title": "End Time",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"id_string"
+			],
+			"title": "StickerShopDiff",
+			"type": "object"
+		}
+	},
+	"properties": {
+		"badwords": {
+			"$ref": "#/$defs/SetDiff_str_"
+		},
+		"achievement_reward": {
+			"items": {
+				"$ref": "#/$defs/AchievementRewardModify"
+			},
+			"title": "Achievement Reward",
+			"type": "array"
+		},
+		"live_unit_drop_chance": {
+			"anyOf": [
+				{
+					"$ref": "#/$defs/LiveUnitDropChanceDiff"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null
+		},
+		"common_live_unit_drops": {
+			"items": {
+				"$ref": "#/$defs/LiveUnitDrop"
+			},
+			"title": "Common Live Unit Drops",
+			"type": "array"
+		},
+		"live_specific_live_unit_drops": {
+			"items": {
+				"$ref": "#/$defs/LiveSpecificLiveUnitDropDiff"
+			},
+			"title": "Live Specific Live Unit Drops",
+			"type": "array"
+		},
+		"live_effort_drops": {
+			"items": {
+				"$ref": "#/$defs/LiveEffortRewardDropsDiff"
+			},
+			"title": "Live Effort Drops",
+			"type": "array"
+		},
+		"secretbox_data": {
+			"items": {
+				"$ref": "#/$defs/SecretboxDataDiff"
+			},
+			"title": "Secretbox Data",
+			"type": "array"
+		},
+		"sticker_shop": {
+			"items": {
+				"$ref": "#/$defs/StickerShopDiff"
+			},
+			"title": "Sticker Shop",
+			"type": "array"
+		}
+	},
+	"title": "SerializedServerDataDiff",
+	"type": "object"
+}
