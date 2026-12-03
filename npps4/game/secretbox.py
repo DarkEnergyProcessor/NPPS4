@@ -66,8 +66,12 @@ class SecretboxShowDetailRequest(pydantic.BaseModel):
     unit_type_id: int | None = None
 
 
+class SecretboxUnitLineupEntry(pydantic.BaseModel):
+    unit_ids: list[int]
+
+
 class SecretboxShowDetailResponse(pydantic.BaseModel):
-    unit_line_up: list[Any] = pydantic.Field(default_factory=list)
+    unit_line_up: list[SecretboxUnitLineupEntry] = pydantic.Field(default_factory=list)
     url: str  # Scouting Rates URL
     rule_url: str  # Box scouting URL
 
@@ -263,9 +267,20 @@ async def secretbox_showdetail(
     context: idol.SchoolIdolUserParams, request: SecretboxShowDetailRequest
 ) -> SecretboxShowDetailResponse:
     util.stub("secretbox", "showDetail", context.raw_request_data)
+    try:
+        secretbox_data = secretbox.get_secretbox_data(request.secret_box_id)
+    except KeyError as e:
+        util.log("uh oh secretbox_data", request.secret_box_id, e=e)
+        raise idol.error.by_code(idol.error.ERROR_CODE_SECRET_BOX_NOT_EXIST) from e
+
     return SecretboxShowDetailResponse(
         # FIXME: Don't hardcode URLs
         # TODO: Make Member Filter in secretbox detail work.
         url=f"/webview.php/secretbox/detail?secretbox_id={request.secret_box_id}",
         rule_url="/something",
+        unit_line_up=[
+            SecretboxUnitLineupEntry(unit_ids=pool)
+            for rate, pool in zip(secretbox_data.rarity_rates, secretbox_data.rarity_pools, strict=True)
+            if rate > 0 and pool
+        ],
     )
