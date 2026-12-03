@@ -113,6 +113,11 @@ class StickerShopDiff(pydantic.BaseModel):
     end_time: int = 0
 
 
+class SerialCodeRemove(pydantic.BaseModel):
+    mode: Literal["remove"]
+    serial_code: str | schema.SerialCodeHashed
+
+
 class SerializedServerDataDiff(pydantic.BaseModel):
     badwords: SetDiff[str] = pydantic.Field(default_factory=AddOrRemove[str])
     """
@@ -154,6 +159,13 @@ class SerializedServerDataDiff(pydantic.BaseModel):
     List of sticker shop to add, update, or remove.
 
     If the given sticker shop ID doesn't exist but given 'mode' other than remove, it act as new entries added.
+    """
+
+    serial_codes: list[SerialCodeRemove | schema.SerialCode] = pydantic.Field(default_factory=list)
+    """
+    List of serial codes to add, update, or remove.
+
+    If the given serial code doesn't exist but given 'mode' other than remove, it act as new entries added.
     """
 
 
@@ -405,5 +417,15 @@ def merge(svdata: schema.SerializedServerData, diff: SerializedServerDataDiff) -
         else:
             shop[index] = shop_item
     svdata.sticker_shop = shop
+
+    for change in diff.serial_codes:
+        index = next((i for i, code in enumerate(svdata.serial_codes) if code.serial_code == change.serial_code), None)
+        if isinstance(change, SerialCodeRemove):
+            if index is not None:
+                del svdata.serial_codes[index]
+        elif index is None:
+            svdata.serial_codes.append(change)
+        else:
+            svdata.serial_codes[index] = change
 
     return svdata
