@@ -256,10 +256,10 @@ def merge(svdata: schema.SerializedServerData, diff: SerializedServerDataDiff) -
     for drop in diff.common_live_unit_drops:
         if drop.weight < 0:
             raise ValueError(f"common live drop weight of unit_id '{drop.unit_id}' is negative")
-        if drop.weight == 0 and drop.unit_id in common_ld_dict:
-            del common_ld_dict[drop.unit_id]
-
-        common_ld_dict[drop.unit_id] = drop.weight
+        if drop.weight == 0:
+            common_ld_dict.pop(drop.unit_id, None)
+        else:
+            common_ld_dict[drop.unit_id] = drop.weight
     svdata.common_live_unit_drops = [schema.LiveUnitDrop(unit_id=k, weight=v) for k, v in common_ld_dict.items()]
 
     # Process live-specific live drop
@@ -267,18 +267,21 @@ def merge(svdata: schema.SerializedServerData, diff: SerializedServerDataDiff) -
         ls.live_setting_id: {d.unit_id: d.weight for d in ls.drops} for ls in svdata.live_specific_live_unit_drops
     }
     for ls in diff.live_specific_live_unit_drops:
-        if ls.mode == "remove" and ls.live_setting_id in ls_ld_dict:
-            del ls_ld_dict[ls.live_setting_id]
+        if ls.mode == "remove":
+            ls_ld_dict.pop(ls.live_setting_id, None)
             continue
 
-        drops = ls_ld_dict[ls.live_setting_id]
+        drops = ls_ld_dict.setdefault(ls.live_setting_id, {})
         for drop in ls.drops:
             if drop.weight < 0:
                 raise ValueError(
                     f"live setting id '{ls.live_setting_id}' drop weight of unit_id '{drop.unit_id}' is negative"
                 )
-            if drop.weight == 0 and drop.unit_id in drops:
-                del drops[drop.unit_id]
+            if drop.weight == 0:
+                drops.pop(drop.unit_id, None)
+            else:
+                drops[drop.unit_id] = drop.weight
+
     svdata.live_specific_live_unit_drops = sorted(
         (
             schema.LiveSpecificLiveUnitDrop(
@@ -309,6 +312,8 @@ def merge(svdata: schema.SerializedServerData, diff: SerializedServerDataDiff) -
             le_drop_by_id[le.live_effort_point_box_spec_id] = schema.LiveEffortRewardDrops(
                 live_effort_point_box_spec_id=le.live_effort_point_box_spec_id, drops=le.drops
             )
+
+    svdata.live_effort_drops = list(le_drop_by_id.values())
 
     # Process secretbox
     boxes = svdata.secretbox_data.copy()
