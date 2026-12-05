@@ -3,7 +3,6 @@ import pydantic
 from . import models
 from .. import const
 from .. import idol
-from .. import util
 from ..system import common
 from ..system import friend
 from ..system import unit
@@ -12,8 +11,8 @@ from ..system import user
 
 
 class FriendListRequest(pydantic.BaseModel):
-    type: int
-    sort: int
+    type: friend.FriendQueryType
+    sort: friend.FriendSortBy
     page: int
 
 
@@ -23,17 +22,25 @@ class FriendListFriendUserData(models.UserData):
     elapsed_time_from_applied: str
 
 
+class FriendListCenterUnitInfo(common.CenterUnitInfo):
+    max_level: int
+
+
 class FriendListFriend(pydantic.BaseModel):
     is_new: bool = False
     user_data: FriendListFriendUserData
-    center_unit_info: common.CenterUnitInfo
+    center_unit_info: FriendListCenterUnitInfo
     setting_award_id: int
+
+
+class NewFriend(pydantic.BaseModel):
+    user_id: int
 
 
 class FriendListResponse(common.TimestampMixin):
     item_count: int
     friend_list: list[FriendListFriend]
-    new_friend_list: list
+    new_friend_list: list[NewFriend]
 
 
 class FriendSearchRequest(pydantic.BaseModel):
@@ -72,9 +79,55 @@ class FriendSearchResponse(common.TimestampMixin):
 
 @idol.register("friend", "list")
 async def friend_list(context: idol.SchoolIdolUserParams, request: FriendListRequest) -> FriendListResponse:
-    # TODO
-    util.stub("friend", "list", request)
-    return FriendListResponse(item_count=0, friend_list=[], new_friend_list=[])
+    current_user = await user.get_current(context)
+
+    count, friends = await friend.get_friends(
+        context, current_user, filter_type=request.type, sort_type=request.sort, page=request.page, prune_new_list=True
+    )
+
+    new_friend_list: list[NewFriend] = []
+    friend_list: list[FriendListFriend] = []
+    if not friends:
+        return FriendListResponse(item_count=count, friend_list=[], new_friend_list=[])
+
+    for u, new in friends:
+        center = await unit.get_unit(context, u.center_unit_owning_user_id)
+        data, stats = await unit.get_unit_data_full_info(context, center)
+        friend_list.append(
+            FriendListFriend(
+                is_new=new,
+                user_data=FriendListFriendUserData(
+                    user_id=u.id,
+                    name=u.name,
+                    level=u.level,
+                    comment=u.bio,
+                    elapsed_time_from_login="unknown",
+                    elapsed_time_from_applied="",
+                ),
+                center_unit_info=FriendListCenterUnitInfo(
+                    unit_id=center.unit_id,
+                    level=data.level,
+                    max_level=data.max_level,
+                    love=center.love,
+                    rank=center.rank,
+                    display_rank=center.display_rank,
+                    smile=stats.smile,
+                    cute=stats.pure,
+                    cool=stats.cool,
+                    is_love_max=data.is_love_max,
+                    is_rank_max=data.is_rank_max,
+                    is_level_max=data.is_level_max,
+                    unit_skill_exp=center.skill_exp,
+                    removable_skill_ids=await unit.get_unit_removable_skills(context, center),
+                    unit_removable_skill_capacity=center.unit_removable_skill_capacity,
+                ),
+                setting_award_id=u.active_award,
+            )
+        )
+        if new:
+            new_friend_list.append(NewFriend(user_id=u.id))
+
+    return FriendListResponse(item_count=count, friend_list=friend_list, new_friend_list=new_friend_list)
 
 
 @idol.register("friend", "search")
@@ -96,18 +149,18 @@ async def friend_search(context: idol.SchoolIdolUserParams, request: FriendSearc
     assert unit_info is not None
     unit_data_full_info, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
 
+    friend_status = await friend.get_friend_status(context, current_user, target_user)
     return FriendSearchResponse(
         user_info=FriendSearchUserInfo(
             user_id=target_user.id,
             name=target_user.name,
             level=target_user.level,
-            cost_max=((target_user.energy_max + target_user.over_max_energy) // 25)
-            * 25,  # TODO get from game variables
+            cost_max=100,  # Seems to be dummy
             unit_max=target_user.unit_max,
             energy_max=target_user.energy_max,
             friend_max=target_user.friend_max,
             unit_cnt=await unit.count_units(context, target_user, True),
-            elapsed_time_from_login="Unknown",
+            elapsed_time_from_login="unknown",
             comment=target_user.bio,
         ),
         center_unit_info=FriendSearchUnitInfo(
@@ -143,6 +196,6 @@ async def friend_search(context: idol.SchoolIdolUserParams, request: FriendSearc
             removable_skill_ids=await unit.get_unit_removable_skills(context, unit_data),
         ),
         setting_award_id=target_user.active_award,
-        is_alliance=False,  # TODO
-        friend_status=await friend.get_friend_status(context, current_user, target_user),
+        is_alliance=friend_status == const.FRIEND_STATUS.FRIEND,
+        friend_status=friend_status,
     )
