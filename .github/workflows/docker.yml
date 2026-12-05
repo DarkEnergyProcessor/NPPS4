@@ -3,6 +3,8 @@
 name: Build docker images
 
 on:
+  push:
+    tags: ['v*.*.*']
   workflow_run:
     branches: [master]
     workflows: [Build]
@@ -17,7 +19,13 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      ${{ (github.event_name == 'push' && github.ref_type == 'tag') ||
+          (github.event_name == 'workflow_run' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.conclusion == 'success') }}
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Set up QEMU
         id: qemu
@@ -33,6 +41,8 @@ jobs:
         uses: sigstore/cosign-installer@v3.5.0
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
       - name: Extract version from NaN
         id: version
         run: echo "npps4_version=0.1" >> $GITHUB_OUTPUT
@@ -47,22 +57,26 @@ jobs:
         uses: docker/metadata-action@master
         with:
           images: ghcr.io/${{ github.repository }}
-          flavor: latest=true
-          tags: type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
+          flavor: latest=auto
+          tags: |
+            type=raw,value=dev,enable=${{ github.event_name == 'workflow_run' }}
+            type=semver,pattern={{raw}}
       - name: Build and push all platforms
         id: build-and-push
+        if: ${{ steps.set-tag.outputs.tags != '' }}
         uses: docker/build-push-action@v6
         with:
           push: true
           context: '.'
           labels: |
-            gitsha1=${{ github.sha }}
+            gitsha1=${{ env.SOURCE_SHA }}
             org.opencontainers.image.version=${{ steps.version.outputs.npps4_version }}
           tags: "${{ steps.set-tag.outputs.tags }}"
           platforms: linux/amd64,linux/arm64
           build-args: |
             CARGO_NET_GIT_FETCH_WITH_CLI=true
       - name: Sign the images with GitHub OIDC Token
+        if: ${{ steps.build-and-push.outputs.digest != '' }}
         env:
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
           TAGS: ${{ steps.set-tag.outputs.tags }}
