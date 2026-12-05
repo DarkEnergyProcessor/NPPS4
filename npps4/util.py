@@ -12,10 +12,10 @@ import urllib.parse
 import Cryptodome.Cipher.PKCS1_v1_5
 import Cryptodome.Cipher.AES
 import Cryptodome.Hash.SHA1
-import Cryptodome.Util.Padding
 import Cryptodome.Signature.pkcs1_15
 import pydantic
 
+from . import idoltype
 from .config import config
 
 from typing import Any, Callable, cast, overload
@@ -69,6 +69,19 @@ def hmac_sha1(message: bytes, key: bytes):
 
 def time():
     return int(timelib.time())
+
+
+ELAPSED_TIME_LIST = ((86400, "day", "日"), (3600, "hour", "時間"), (60, "minute", "分"))
+
+
+def elapsed_login(seconds: int, lang: idoltype.Language) -> str:
+    for size, en, jp in ELAPSED_TIME_LIST:
+        if seconds >= size:
+            amount = seconds // size
+            if lang == idoltype.Language.jp:
+                return f"{amount}{jp}前"
+            return f"{amount} {en}{'s' if amount != 1 else ''} ago"
+    return "たった今" if lang == idoltype.Language.jp else "Just now"
 
 
 NPPS4_LOGGER = logging.getLogger("npps4")
