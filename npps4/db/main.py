@@ -464,6 +464,32 @@ class PlayerRanking(common.Base, kw_only=True):
     )
 
 
+class Friends(common.Base, kw_only=True):
+    id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
+    requester_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+    accepter_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+    accepted: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column()
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint(requester_id, accepter_id),
+        sqlalchemy.UniqueConstraint(accepter_id, requester_id),
+    )
+
+
+class NewFriends(common.Base, kw_only=True):
+    id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
+    requester_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+    accepter_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+    __table_args__ = (sqlalchemy.UniqueConstraint(requester_id, accepter_id),)
+
+
 class MigrationFixes(common.Base, kw_only=True):
     revision: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(primary_key=True)
 
