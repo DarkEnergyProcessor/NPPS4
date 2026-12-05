@@ -48,11 +48,11 @@ async def _get_friend_object(context: idol.BasicSchoolIdolContext, /, uid1: int,
     return result.scalar()
 
 
-async def get_friend_status(
+async def status(
     context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User
 ) -> const.FRIEND_STATUS:
-    # TODO
     if current_user.id == target_user.id:
+        # huh
         return const.FRIEND_STATUS.FRIEND
 
     friend = await _get_friend_object(context, current_user.id, target_user.id)
@@ -68,15 +68,27 @@ async def get_friend_status(
     return const.FRIEND_STATUS.OTHER
 
 
-async def send_friend_request(context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User):
+async def send_request(context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User):
     if current_user.id == target_user.id:
         raise ValueError("cannot send friend request to yourself")
-    if await get_friend_status(context, current_user, target_user) != const.FRIEND_STATUS.OTHER:
+    if await status(context, current_user, target_user) != const.FRIEND_STATUS.OTHER:
         raise ValueError("friend request already sent")
 
     friend = main.Friends(requester_id=current_user.id, accepter_id=target_user.id, accepted=False)
     context.db.main.add(friend)
     await context.db.main.flush()
+
+
+async def count_friends(context: idol.BasicSchoolIdolContext, /, player: main.User) -> int:
+    query = (
+        sqlalchemy.select(sqlalchemy.func.count())
+        .select_from(main.Friends)
+        .where(
+            main.Friends.accepted,
+            (main.Friends.requester_id == player.id) | (main.Friends.accepter_id == player.id),
+        )
+    )
+    return (await context.db.main.execute(query)).scalar_one()
 
 
 async def is_new_friends(
@@ -194,3 +206,40 @@ async def get_friends(
         flags = [False] * len(users)
 
     return count or 0, list(zip(users, flags, strict=True))
+
+
+async def accept(context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User) -> None:
+    friend = await _get_friend_object(context, current_user.id, target_user.id)
+    if friend is None:
+        raise ValueError("no pending friend request from target user")
+    if friend.accepter_id != current_user.id:
+        raise ValueError("cannot accept as requester")
+
+    if friend.accepted:
+        raise ValueError("friend request already accepted")
+
+    friend.accepted = True
+    context.db.main.add(main.NewFriends(requester_id=target_user.id, accepter_id=current_user.id))
+    await context.db.main.flush()
+
+
+async def unfriend(context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User) -> None:
+    friend = await _get_friend_object(context, current_user.id, target_user.id)
+    if friend is None:
+        raise ValueError("target user is not a friend")
+
+    await prune_new_friends_mark(context, current_user, {target_user.id})
+    await prune_new_friends_mark(context, target_user, {current_user.id})
+    await context.db.main.delete(friend)
+    await context.db.main.flush()
+
+
+async def cancel(context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User) -> None:
+    friend = await _get_friend_object(context, current_user.id, target_user.id)
+    if friend is None:
+        raise ValueError("no pending friend request to target user")
+    if friend.requester_id != current_user.id:
+        raise ValueError("cannot cancel as requester")
+
+    await context.db.main.delete(friend)
+    await context.db.main.flush()

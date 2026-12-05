@@ -3,11 +3,28 @@ import pydantic
 from . import models
 from .. import const
 from .. import idol
+from ..db import main
 from ..system import common
 from ..system import friend
 from ..system import unit
 from ..system import unit_model
 from ..system import user
+
+from typing import Literal
+
+
+class FriendUserIdRequest(pydantic.BaseModel):
+    user_id: int
+
+
+class FriendRequestResponse(common.TimestampMixin):
+    is_friend: bool
+
+
+class FriendResponseRequest(FriendUserIdRequest):
+    user_id: int
+    status: Literal[0, 2]
+    """0 = decline, 2  = accept"""
 
 
 class FriendListRequest(pydantic.BaseModel):
@@ -149,7 +166,7 @@ async def friend_search(context: idol.SchoolIdolUserParams, request: FriendSearc
     assert unit_info is not None
     unit_data_full_info, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
 
-    friend_status = await friend.get_friend_status(context, current_user, target_user)
+    friend_status = await friend.status(context, current_user, target_user)
     return FriendSearchResponse(
         user_info=FriendSearchUserInfo(
             user_id=target_user.id,
@@ -199,3 +216,91 @@ async def friend_search(context: idol.SchoolIdolUserParams, request: FriendSearc
         is_alliance=friend_status == const.FRIEND_STATUS.FRIEND,
         friend_status=friend_status,
     )
+
+
+async def _check_friend_capacity(context: idol.SchoolIdolUserParams, current_user: main.User, target_user: main.User):
+    for player, error_code in (
+        (current_user, idol.error.ERROR_CODE_FRIEND_COUNT_OVER_LIMIT),
+        (target_user, idol.error.ERROR_CODE_FRIEND_COUNT_OVER_LIMIT_OF_APPLICANT),
+    ):
+        if await friend.count_friends(context, player) >= player.friend_max:
+            raise idol.error.by_code(error_code)
+
+
+@idol.register("friend", "expel")
+async def friend_expel(context: idol.SchoolIdolUserParams, request: FriendUserIdRequest) -> common.TimestampMixin:
+    current_user = await user.get_current(context)
+    target_user = await user.get(context, request.user_id)
+    if target_user is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_USER_NOT_EXISTS)
+
+    if (
+        current_user.id == target_user.id
+        or await friend.status(context, current_user, target_user) != const.FRIEND_STATUS.FRIEND
+    ):
+        raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_SPECIFIED_USER_IS_NOT_A_FRIEND)
+
+    await friend.unfriend(context, current_user, target_user)
+    return common.TimestampMixin()
+
+
+@idol.register("friend", "request")
+async def friend_request(context: idol.SchoolIdolUserParams, request: FriendUserIdRequest) -> FriendRequestResponse:
+    current_user = await user.get_current(context)
+    target_user = await user.get(context, request.user_id)
+    if target_user is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_USER_NOT_EXISTS)
+    match await friend.status(context, current_user, target_user):
+        case const.FRIEND_STATUS.OTHER:
+            await _check_friend_capacity(context, current_user, target_user)
+            await friend.send_request(context, current_user, target_user)
+        case const.FRIEND_STATUS.FRIEND:
+            raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_SPECIFIED_USER_IS_ARLEADY_FRIEND)
+        case const.FRIEND_STATUS.APPROVAL_WAIT | const.FRIEND_STATUS.PENDING:
+            raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_ALREADY_REQUESTING_TO_SPECIFIED_USER)
+        case _:
+            raise ValueError("logic error unreachable enum value")
+
+    return FriendRequestResponse(is_friend=False)
+
+
+@idol.register("friend", "requestCancel")
+async def friend_request_cancel(
+    context: idol.SchoolIdolUserParams, request: FriendUserIdRequest
+) -> common.TimestampMixin:
+    current_user = await user.get_current(context)
+    target_user = await user.get(context, request.user_id)
+    if target_user is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_USER_NOT_EXISTS)
+    match await friend.status(context, current_user, target_user):
+        case const.FRIEND_STATUS.PENDING:
+            await friend.cancel(context, current_user, target_user)
+        case const.FRIEND_STATUS.FRIEND:
+            raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_SPECIFIED_USER_IS_ARLEADY_FRIEND)
+        case const.FRIEND_STATUS.APPROVAL_WAIT | const.FRIEND_STATUS.OTHER:
+            raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_NOT_REQUESTING_TO_SPECIFIED_USER)
+        case _:
+            raise ValueError("logic error unreachable enum value")
+
+    return common.TimestampMixin()
+
+
+@idol.register("friend", "response")
+async def friend_response(context: idol.SchoolIdolUserParams, request: FriendResponseRequest) -> common.TimestampMixin:
+    current_user = await user.get_current(context)
+    target_user = await user.get(context, request.user_id)
+    if target_user is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_USER_NOT_EXISTS)
+    match await friend.status(context, current_user, target_user):
+        case const.FRIEND_STATUS.FRIEND:
+            raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_SPECIFIED_USER_IS_ARLEADY_FRIEND)
+        case const.FRIEND_STATUS.APPROVAL_WAIT:
+            if request.status == 2:
+                await _check_friend_capacity(context, current_user, target_user)
+                await friend.accept(context, current_user, target_user)
+            else:
+                await friend.cancel(context, target_user, current_user)
+        case _:
+            raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_NOT_REQUESTED_FROM_SPECIFIED_USER)
+
+    return common.TimestampMixin()
