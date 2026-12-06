@@ -464,6 +464,30 @@ class PlayerRanking(common.Base, kw_only=True):
     )
 
 
+class Greeting(common.Base, kw_only=True):
+    id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
+    sender_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id)
+    )
+    recipient_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id)
+    )
+    message: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column()
+    replied_notice_id: sqlalchemy.orm.Mapped[int | None] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(id), default=None
+    )
+    insert_date: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default_factory=util.time)
+    readed: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
+    replied: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
+    sender_deleted: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
+    recipient_deleted: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
+
+    __table_args__ = (
+        sqlalchemy.Index("ix_greeting_sent", sender_id, sender_deleted, id),
+        sqlalchemy.Index("ix_greeting_received", recipient_id, recipient_deleted, id),
+    )
+
+
 class Friends(common.Base, kw_only=True):
     id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
     requester_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
