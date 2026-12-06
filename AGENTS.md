@@ -16,8 +16,17 @@ NPPS4 is a Python 3.12+ FastAPI server for the discontinued Love Live! School Id
 
 - Follow `CONTRIBUTE.md`: format Python with Black at 120 columns. Group imports as standard library, third party, project-relative modules, then `typing`; sort each group. Use `import module` for standard library and third party packages, and import whole project modules with relative `from ... import module`. Type function parameters; use Python 3.12 generic syntax and `collections.abc` for collection protocols.
 - Never commit or roll back a database transaction inside gameplay or system functions. The `BasicSchoolIdolContext` manager in `npps4/idol/session.py` owns commit, rollback, and cleanup; use `await context.db.main.flush()` when pending writes must reach the database before context exit.
-- For main database schema changes, follow `CONTRIBUTE.md`: tell the human which tables/fields changed.
+- Database-related changes:
+  - When making database table: foreign key always reference the variable/field directly, not with strings. The table name (when using string ref) is implementation-detail.
+  - For main database schema changes, follow `CONTRIBUTE.md`: tell the human which tables/fields changed.
+  - Do not use `onupdate`, `ondelete`, and the other kind. They're not portable. Do them through Python if really necessary.
+  - Anything involving time always use unix timestamp (with `IDInteger` type). Do not use datetime.
+  - Avoid using `sqlalchemy.update` as it bypass field references. Always query the ORM object then update the fields there.
 - Server setup and runtime requirements are in `README.md`; database breaking changes are tracked in `DBBREAKAGE.md`. Do not assume a local config, private key, or client game database exists.
+- Focus on SSOT and readability. Pursuing minimal performance gain with way less readable code is discouraged. If readable code is very slightly slower than fast-but-unreadable code, it's ok to have perf penalty.
+- Interface is split into 2: npps4/game and npps4/system.
+  - npps4/game is responsible of handling requests like validation, throwing game-specific error codes, calling npps4/system funcs. A birdge between outside world and npps4/system.
+  - npps4/system is responsible of actually doing the thing. A bridge between the npps4/game and database. Functins in npps4/system is allowed to throw Python exceptions directly like ValueError.
 
 ## Workflow
 
