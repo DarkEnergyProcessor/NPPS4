@@ -9,10 +9,10 @@ import random
 import time as timelib
 import urllib.parse
 
-import Cryptodome.Cipher.PKCS1_v1_5
-import Cryptodome.Cipher.AES
-import Cryptodome.Hash.SHA1
-import Cryptodome.Signature.pkcs1_15
+import Crypto.Cipher.PKCS1_v1_5
+import Crypto.Cipher.AES
+import Crypto.Hash.SHA1
+import Crypto.Signature.pkcs1_15
 import pydantic
 
 from . import idoltype
@@ -38,20 +38,20 @@ def sif_version_string(version: tuple[int, int]):
 
 
 def sign_message(content: bytes, request_xmc_hex: str | None):
-    sha1 = Cryptodome.Hash.SHA1.new(content)
+    sha1 = Crypto.Hash.SHA1.new(content)
     if request_xmc_hex is not None:
         sha1.update(request_xmc_hex.encode("UTF-8"))
-    sign = Cryptodome.Signature.pkcs1_15.new(config.get_server_rsa())
+    sign = Crypto.Signature.pkcs1_15.new(config.get_server_rsa())
     return str(base64.b64encode(sign.sign(sha1)), "UTF-8")
 
 
 def decrypt_rsa(data: bytes):
-    pkcs = Cryptodome.Cipher.PKCS1_v1_5.new(config.get_server_rsa())
+    pkcs = Crypto.Cipher.PKCS1_v1_5.new(config.get_server_rsa())
     return pkcs.decrypt(data, None)
 
 
 def decrypt_aes(key: bytes, data: bytes):
-    aes = Cryptodome.Cipher.AES.new(key, Cryptodome.Cipher.AES.MODE_CBC, iv=data[:16])
+    aes = Crypto.Cipher.AES.new(key, Crypto.Cipher.AES.MODE_CBC, iv=data[:16])
     data = aes.decrypt(data[16:])
     return data[: -data[-1]]
 

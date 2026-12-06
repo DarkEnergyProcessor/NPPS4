@@ -4,7 +4,7 @@ import runpy
 import sys
 import types
 
-import Cryptodome.PublicKey.RSA
+import Crypto.PublicKey.RSA
 
 from . import cfgtype, data
 
@@ -33,7 +33,7 @@ try:
         if key_password == "":
             key_password = None
 
-        _SERVER_KEY = Cryptodome.PublicKey.RSA.import_key(f.read(), key_password)
+        _SERVER_KEY = Crypto.PublicKey.RSA.import_key(f.read(), key_password)
 except IOError as e:
     raise Exception("Unable to load server private key. Double-check your configuration.") from e
 

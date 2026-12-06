@@ -1,9 +1,9 @@
 import base64
 import hashlib
 
-import Cryptodome.Cipher.AES
-import Cryptodome.Hash.SHA256
-import Cryptodome.Protocol.KDF
+import Crypto.Cipher.AES
+import Crypto.Hash.SHA256
+import Crypto.Protocol.KDF
 import pydantic
 import pydantic.json_schema
 
@@ -136,19 +136,19 @@ SERIAL_CODE_ACTION_ADAPTER: pydantic.TypeAdapter[SerialCodeAction] = pydantic.Ty
 
 
 def derive_serial_code_action_key(input_code: str, salt: bytes):
-    return Cryptodome.Protocol.KDF.PBKDF2(
+    return Crypto.Protocol.KDF.PBKDF2(
         cast(str, input_code.encode("utf-8")),
         salt,
         16,
         4,
-        hmac_hash_module=Cryptodome.Hash.SHA256,
+        hmac_hash_module=Crypto.Hash.SHA256,
     )
 
 
 def initialize_aes_for_action_field(key: bytes, salt: bytes):
-    return Cryptodome.Cipher.AES.new(
+    return Crypto.Cipher.AES.new(
         key,
-        Cryptodome.Cipher.AES.MODE_CTR,
+        Crypto.Cipher.AES.MODE_CTR,
         nonce=util.xorbytes(salt[:8], salt[8:]),
         initial_value=0,
     )

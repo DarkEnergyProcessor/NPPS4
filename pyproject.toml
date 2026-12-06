@@ -16,7 +16,7 @@ dependencies = [
     "httpx",
     "itsdangerous",
     "jinja2",
-    "pycryptodomex",
+    "pycryptodome>=4",
     "pydantic>=2",
     "pydantic-settings",
     "python-multipart",

@@ -1,7 +1,7 @@
 import os
 import sys
 
-import Cryptodome.PublicKey.RSA
+import Crypto.PublicKey.RSA
 
 
 def ask_confirm(prompt: str):
@@ -16,13 +16,13 @@ def ask_confirm(prompt: str):
             print("Please type `y' or `n'!")
 
 
-def print_public_key(key: Cryptodome.PublicKey.RSA.RsaKey):
+def print_public_key(key: Crypto.PublicKey.RSA.RsaKey):
     print(str(key.public_key().export_key("PEM"), "UTF-8"))
 
 
 if os.path.exists("server_key.pem"):
     with open("server_key.pem", "r", encoding="UTF-8") as f:
-        key = Cryptodome.PublicKey.RSA.import_key(f.read())
+        key = Crypto.PublicKey.RSA.import_key(f.read())
         print_public_key(key)
     if "-p" in sys.argv:
         raise SystemExit(0)
@@ -34,7 +34,7 @@ if os.path.exists("server_key.pem"):
         print("Key not overwritten")
         raise SystemExit(0)
 
-key = Cryptodome.PublicKey.RSA.generate(1024)
+key = Crypto.PublicKey.RSA.generate(1024)
 with open("server_key.pem", "wb") as f:
     f.write(key.export_key("PEM"))
 

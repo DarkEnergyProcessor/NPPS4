@@ -19,10 +19,10 @@ import urllib.parse
 from typing import Any
 
 try:
-    import Cryptodome.Cipher.AES  # type: ignore
+    import Crypto.Cipher.AES  # type: ignore
 
     def decrypt_aes(key: bytes, data: bytes) -> bytes:
-        aes_obj = Cryptodome.Cipher.AES.new(key, Cryptodome.Cipher.AES.MODE_CBC, iv=data[:16])
+        aes_obj = Crypto.Cipher.AES.new(key, Crypto.Cipher.AES.MODE_CBC, iv=data[:16])
         data = aes_obj.decrypt(data[16:])
         return data[: -data[-1]]
 
