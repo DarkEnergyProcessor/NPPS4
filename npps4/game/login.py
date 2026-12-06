@@ -5,6 +5,7 @@ from .. import util
 from ..db import main
 from ..system import achievement
 from ..system import common
+from ..system import greet
 from ..system import reward
 from ..system import unit
 from ..system import user
@@ -203,9 +204,10 @@ async def login_topinfo(context: idol.SchoolIdolUserParams) -> TopInfoResponse:
     # TODO
     util.stub("login", "topInfo", context.raw_request_data)
     current_user = await user.get_current(context)
+    unread = await greet.count_unread(context, current_user)
     return TopInfoResponse(
-        friend_action_cnt=0,
-        friend_greet_cnt=0,
+        friend_action_cnt=unread,
+        friend_greet_cnt=unread,
         friend_variety_cnt=0,
         friend_new_cnt=0,
         present_cnt=await reward.count_presentbox(context, current_user),

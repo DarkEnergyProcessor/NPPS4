@@ -313,6 +313,15 @@ async def delete_user(context: idol.BasicSchoolIdolContext, user_id: int):
     await _clean_table(context, main.Background, user_id)
     await _clean_table(context, main.RequestCache, user_id)
 
+    involves_user = (main.Greeting.sender_id == user_id) | (main.Greeting.recipient_id == user_id)
+    # Replies have newer IDs and the same participants as their parents.
+    greeting_ids = await context.db.main.scalars(
+        sqlalchemy.select(main.Greeting.id).where(involves_user).order_by(main.Greeting.id.desc())
+    )
+    for greeting_id in greeting_ids.all():
+        q = sqlalchemy.delete(main.Greeting).where(main.Greeting.id == greeting_id)
+        await context.db.main.execute(q)
+
     # Delete session
     q = sqlalchemy.delete(main.Session).where(main.Session.user_id == user_id)
     await context.db.main.execute(q)
