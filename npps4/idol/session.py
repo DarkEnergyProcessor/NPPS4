@@ -100,7 +100,6 @@ class SchoolIdolParams(BasicSchoolIdolContext):
         platform_type: Annotated[idoltype.PlatformType, fastapi.Header(alias="Platform-Type")],
         request_data: Annotated[bytes | None, fastapi.Form()] = None,
     ):
-        util.log(authorize)
         authorize_parsed = dict(urllib.parse.parse_qsl(authorize))
         if authorize_parsed.get("consumerKey") != config.get_consumer_key():
             raise fastapi.HTTPException(422, detail="Invalid consumerKey")
