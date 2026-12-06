@@ -64,6 +64,7 @@ async def lbonus_execute(context: idol.SchoolIdolUserParams) -> LoginBonusRespon
         next_month_num = 1
 
     current_user = await user.get_current(context)
+    await achievement.update_resettable_achievement(context, current_user, server_timestamp)
     current_month = await lbonus.get_calendar(context, current_datetime.year, current_datetime.month)
     next_month = await lbonus.get_calendar(context, next_year, next_month_num)
     login_count = await lbonus.get_login_count(context, current_user)

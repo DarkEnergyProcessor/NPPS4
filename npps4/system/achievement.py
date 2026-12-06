@@ -26,6 +26,11 @@ from ..db import main
 from typing import Any
 
 ACHIEVEMENT_REWARD_DEFAULT = [item.base_loveca(1)]
+ACHIEVEMENT_RESET_PERIODS = {
+    1: util.get_days_since_unix,
+    2: util.get_weeks_since_unix,
+    3: util.get_months_since_unix,
+}
 
 
 class AchievementData(pydantic.BaseModel):
@@ -1282,6 +1287,7 @@ async def add_achievement(
     if time is None:
         time = util.time()
 
+    reset_period = ACHIEVEMENT_RESET_PERIODS.get(ach.reset_type)
     user_ach = main.Achievement(
         achievement_id=ach.achievement_id,
         user_id=user.id,
@@ -1293,6 +1299,7 @@ async def add_achievement(
         end_date=0 if ach.end_date is None else util.datetime_to_timestamp(ach.end_date),
         is_new=True,
         reset_type=ach.reset_type,
+        reset_value=reset_period(time) if reset_period is not None else 0,
     )
     context.db.main.add(user_ach)
     if flush:
@@ -1318,18 +1325,13 @@ async def update_resettable_achievement(
         return
 
     modified = False
+    reset_values = {reset_type: period(ts) for reset_type, period in ACHIEVEMENT_RESET_PERIODS.items()}
     q = sqlalchemy.select(main.Achievement).where(
         main.Achievement.user_id == user.id,
-        main.Achievement.reset_type > 0,
         sqlalchemy.or_(
-            sqlalchemy.and_(
-                main.Achievement.reset_type == 1, main.Achievement.reset_value != util.get_days_since_unix(ts)
-            ),
-            sqlalchemy.and_(
-                main.Achievement.reset_type == 2, main.Achievement.reset_value != util.get_weeks_since_unix(ts)
-            ),
-            sqlalchemy.and_(
-                main.Achievement.reset_type == 3, main.Achievement.reset_value != util.get_months_since_unix(ts)
+            *(
+                sqlalchemy.and_(main.Achievement.reset_type == reset_type, main.Achievement.reset_value != reset_value)
+                for reset_type, reset_value in reset_values.items()
             ),
         ),
     )
@@ -1344,6 +1346,7 @@ async def update_resettable_achievement(
             ach_data.is_accomplished = False
             ach_data.is_reward_claimed = False
             ach_data.count = 0
+            ach_data.reset_value = reset_values[ach_data.reset_type]
 
         modified = True
 
