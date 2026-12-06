@@ -1,3 +1,8 @@
+import sys  # isort: skip
+
+if sys.platform != "win32":
+    raise RuntimeError("Windows only")
+
 import argparse
 import asyncio
 import ctypes
@@ -5,7 +10,6 @@ import ctypes.wintypes
 import itertools
 import json
 import pathlib
-import sys
 import time
 import unicodedata
 
@@ -287,8 +291,6 @@ def main() -> int:
     parser.add_argument("difficulty", type=int, help="numeric difficulty from the Live database")
     parser.add_argument("--chart", help="chart filename when the song has multiple charts at that difficulty")
     args = parser.parse_args()
-    if sys.platform != "win32":
-        parser.error("autoplay requires Windows")
     query = normalized(args.song.strip())
     if not query or args.difficulty < 1:
         parser.error("provide a song title and a positive difficulty number")
