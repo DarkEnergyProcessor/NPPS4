@@ -95,7 +95,7 @@ class UnitSaleAccessoryRequest(pydantic.BaseModel):
     material_list: list[UnitAccessoryMaterial]
 
 
-class UnitSaleAccessoryResponse(pydantic.BaseModel):
+class UnitSaleAccessoryResponse(user.UserDiffMixin):
     after_user_info: user.UserInfoData
     reward_box_flag: bool
 
@@ -301,7 +301,7 @@ async def unit_accessorymaterialall(context: idol.SchoolIdolUserParams) -> UnitA
     return UnitAccessoryMaterialAllResponse(
         accessory_material_list=[
             UnitAccessoryMaterial(accessory_id=k, amount=v)
-            for k, v in (await unit.get_accessory_materials(context, current_user)).items()
+            for k, v in (await unit.get_accessory_materials_count(context, current_user)).items()
         ]
     )
 
@@ -334,12 +334,54 @@ async def unit_mergeaccessory(
     raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
 
 
-@idol.register("unit", "saleAccessory")
+@idol.register("unit", "saleAccessory", batchable=False)
 async def unit_saleaccessory(
     context: idol.SchoolIdolUserParams, request: UnitSaleAccessoryRequest
 ) -> UnitSaleAccessoryResponse:
-    util.stub("unit", "saleAccessory", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    current_user = await user.get_current(context)
+    owning_ids = set(request.accessory_owning_user_ids)
+
+    materials: dict[int, int] = {}
+    for material in request.material_list:
+        materials[material.accessory_id] = materials.get(material.accessory_id, 0) + material.amount
+
+    for acc_id in list(materials.keys()):
+        if materials[acc_id] == 0:
+            del materials[acc_id]
+        elif materials[acc_id] < 0:
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    total = 0
+    # Sell normal accessory
+    for owning_id in owning_ids:
+        accessory = await unit.get_accessory(context, owning_id)
+        if accessory is None or accessory.user_id != current_user.id:
+            # Invalid ID given
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+        if accessory.favorite_flag:
+            raise idol.error.by_code(idol.error.ERROR_CODE_IGNORE_FAVORITE_FLAG)
+
+        total += await unit.sell_accessory(context, accessory)
+
+    # Sell materials
+    for accessory_id, amount in materials.items():
+        accessories = await unit.get_accessory_material_object(context, current_user, accessory_id, amount)
+        if len(accessories) != amount:
+            # Insufficient or invalid
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+        for accessory in accessories:
+            total += await unit.sell_accessory(context, accessory)
+
+    before_user_info = await user.get_user_info(context, current_user)
+    reward_box_flag = not bool(await advanced.add_item(context, current_user, item.game_coin(total)))
+    await context.db.main.flush()
+
+    return UnitSaleAccessoryResponse(
+        before_user_info=before_user_info,
+        after_user_info=await user.get_user_info(context, current_user),
+        reward_box_flag=reward_box_flag,
+    )
 
 
 @idol.register("unit", "favoriteAccessory")

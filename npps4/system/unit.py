@@ -1327,7 +1327,12 @@ async def tupleize_unit_id_and_type(context: idol.BasicSchoolIdolContext, unit_i
     )
 
 
-async def is_material_accessory(context: idol.BasicSchoolIdolContext, *accessory_ids: int):
+@common.context_cacheable("accessory")
+async def get_accessory_info(context: idol.BasicSchoolIdolContext, accessory_id: int):
+    return await context.db.unit.get(unit.Accessory, accessory_id)
+
+
+async def is_material_accessories(context: idol.BasicSchoolIdolContext, *accessory_ids: int):
     q = sqlalchemy.select(unit.Accessory.accessory_id, unit.Accessory.is_material).where(
         unit.Accessory.accessory_id.in_(accessory_ids)
     )
@@ -1335,12 +1340,17 @@ async def is_material_accessory(context: idol.BasicSchoolIdolContext, *accessory
     return {k: bool(v) for k, v in result.all()}
 
 
+async def is_material_accessory(context: idol.BasicSchoolIdolContext, accessory_id: int):
+    accessory_info = await get_accessory_info(context, accessory_id)
+    return bool(accessory_info is not None and accessory_info.is_material)
+
+
 async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.User):
     q = sqlalchemy.select(main.Accessory).where(main.Accessory.user_id == user.id)
     result = await context.db.main.execute(q)
     accessories_all = list(result.scalars())
     accessory_ids = set(acc.accessory_id for acc in accessories_all)
-    acc_is_material = await is_material_accessory(context, *accessory_ids)
+    acc_is_material = await is_material_accessories(context, *accessory_ids)
 
     for i in accessories_all:
         if not acc_is_material.get(i.accessory_id, False):
@@ -1354,7 +1364,7 @@ async def get_accessory(context: idol.BasicSchoolIdolContext, /, accessory_ownin
 async def get_accessory_level(
     context: idol.BasicSchoolIdolContext, accessory_id: int, exp: int, rank_up_count: int = 0
 ):
-    accessory = await context.db.unit.get(unit.Accessory, accessory_id)
+    accessory = await get_accessory_info(context, accessory_id)
     if accessory is None:
         raise ValueError("invalid accessory_id")
     if accessory.default_max_level is None or accessory.max_level is None:
@@ -1371,7 +1381,7 @@ async def get_accessory_level(
     return (result.scalar() or 0) + 1, max_level
 
 
-async def get_accessory_materials(context: idol.BasicSchoolIdolContext, /, user: main.User):
+async def get_accessory_materials_count(context: idol.BasicSchoolIdolContext, /, user: main.User):
     q = (
         sqlalchemy.select(main.Accessory.accessory_id, sqlalchemy.func.count(main.Accessory.id))
         .where(main.Accessory.user_id == user.id)
@@ -1380,9 +1390,41 @@ async def get_accessory_materials(context: idol.BasicSchoolIdolContext, /, user:
     result = await context.db.main.execute(q)
     accessory_counts = {k: v for k, v in result.all()}
 
-    is_acc_material_list = await is_material_accessory(context, *accessory_counts.keys())
+    is_acc_material_list = await is_material_accessories(context, *accessory_counts.keys())
     for accid, is_material in is_acc_material_list.items():
         if accid in accessory_counts and not is_material:
             del accessory_counts[accid]
 
     return accessory_counts
+
+
+async def get_accessory_material_object(
+    context: idol.BasicSchoolIdolContext, /, user: main.User, accessory_id: int, count: int = 1
+) -> list[main.Accessory]:
+    if count <= 0:
+        raise ValueError("invalid material count")
+    if not await is_material_accessory(context, accessory_id):
+        return []
+
+    q = (
+        sqlalchemy.select(main.Accessory)
+        .where(main.Accessory.user_id == user.id, main.Accessory.accessory_id == accessory_id)
+        .order_by(main.Accessory.id)
+        .limit(count)
+    )
+    result = await context.db.main.execute(q)
+    return list(result.scalars())
+
+
+async def sell_accessory(context: idol.BasicSchoolIdolContext, /, accessory: main.Accessory) -> int:
+    level = 1
+    if not await is_material_accessory(context, accessory.accessory_id):
+        level, _ = await get_accessory_level(context, accessory.accessory_id, accessory.exp, accessory.rank_up_count)
+
+    level_info = await context.db.unit.get(unit.AccessoryLevel, (accessory.accessory_id, level))
+    if level_info is None:
+        raise ValueError("missing accessory sale price")
+
+    await context.db.main.delete(accessory)
+    await context.db.main.flush()
+    return level_info.sale_price
