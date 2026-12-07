@@ -9,7 +9,7 @@ from ..system import common
 
 class EventBonus(pydantic.BaseModel):
     limited_bonus_type: int
-    limited_bonus_value: int
+    limited_bonus_value: float
 
 
 class EventCampaignList(pydantic.BaseModel):

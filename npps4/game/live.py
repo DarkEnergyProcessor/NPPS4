@@ -49,10 +49,11 @@ class LimitedLive(pydantic.BaseModel):
     is_random: bool
 
 
-class LimitedLiveBonus(pydantic.BaseModel):
-    live_type: int
-    limited_bonus_type: int
-    limited_bonus_value: int
+class LimitedCommonLiveBonus(pydantic.BaseModel):
+    live_type: const.LIVE_TYPE
+    limited_bonus_type: const.LIVE_LIMITED_BONUS
+    limited_bonus_value: float
+    """Direct multiplier for the selected schedule bonus, such as 10 for 10x EXP."""
     start_date: str
     end_date: str
 
@@ -69,11 +70,20 @@ class TrainingLive(pydantic.BaseModel):
     is_random: bool
 
 
+class LimitedLiveBonus(pydantic.BaseModel):
+    live_difficulty_id: int
+    limited_bonus_type: const.LIVE_LIMITED_BONUS
+    limited_bonus_value: float
+    """Direct multiplier for the selected schedule bonus, such as 10 for 10x EXP."""
+    start_date: str
+    end_date: str
+
+
 class LiveScheduleResponse(pydantic.BaseModel):
     event_list: list[EventInfo]
     live_list: list[LimitedLive]
-    limited_bonus_list: list
-    limited_bonus_common_list: list[LimitedLiveBonus]
+    limited_bonus_list: list[LimitedLiveBonus]
+    limited_bonus_common_list: list[LimitedCommonLiveBonus]
     random_live_list: list[RandomLive]
     free_live_list: list
     training_live_list: list[TrainingLive]
@@ -119,6 +129,17 @@ class LivePlayRankInfo(pydantic.BaseModel):
     rank_max: int
 
 
+class LivePlayBonus(pydantic.BaseModel):
+    bonus_type: const.NORMAL_LIVE_BONUS
+    bonus_param: float
+    """Multiplier or whole-number use count, as defined by ``const.NORMAL_LIVE_BONUS``."""
+    navi_asset_id: int
+    bonus_asset: str
+    bonus_rarity: int
+    bonus_description: str
+    asset_voice_id: int | None = None
+
+
 class LivePlayResponse(common.TimestampMixin):
     rank_info: list[LivePlayRankInfo]
     energy_full_time: str
@@ -130,6 +151,7 @@ class LivePlayResponse(common.TimestampMixin):
     no_skill: bool = False
     can_activate_effect: bool = True
     auto_play: bool = False
+    live_bonus: LivePlayBonus | None = None
 
 
 class LiveRewardPreciseList(pydantic.BaseModel):

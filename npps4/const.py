@@ -56,6 +56,27 @@ class ADD_TYPE(enum.IntEnum):
     AD_REWARD = 50000
 
 
+class LIVE_TYPE(enum.IntEnum):
+    NORMAL = 1
+    SPECIAL = 2
+    MARATHON = 3
+    BATTLE = 4
+    FESTIVAL = 5
+    CHALLENGE = 6
+    QUEST = 7
+    DUTY = 8
+    DUEL = 10
+    COLLAB_SOLO = 15
+    CLASS = 20
+    COMPETITION_GENERAL = 25
+    COMPETITION_OWN_DECK = 26
+    ARENA = 30
+    CONCERT = 40
+    RANDOM = 101
+    ONLINE = 102
+    FREE = 103
+
+
 class LIVE_GOAL_TYPE(enum.IntEnum):
     SCORE = 1
     COMBO = 2
@@ -160,3 +181,31 @@ class FRIEND_STATUS(enum.IntEnum):
     FRIEND = 1
     APPROVAL_WAIT = 2
     PENDING = 3
+
+
+class LIVE_LIMITED_BONUS(enum.IntEnum):
+    LP = 1
+    """Value is multiplier."""
+    UNIT = 2
+    """Value is multiplier."""
+    EXP = 3
+    """Value is multiplier."""
+    LOVE = 4
+    """Value is multiplier."""
+    GOLD = 5
+    """Value is multiplier."""
+
+
+class NORMAL_LIVE_BONUS(enum.IntEnum):
+    SKILL_RATE_UP = 2010
+    """Value is multiplier."""
+    SCORE_UP = 2020
+    """Value is multiplier."""
+    PERFECT_SUPPORT = 2030
+    """Value is number of uses."""
+    DAMAGE_GUARD = 2040
+    """Value is number of uses."""
+    EXP_UP = 3010
+    """Value is multiplier."""
+    GOLD_UP = 3020
+    """Value is multiplier."""
