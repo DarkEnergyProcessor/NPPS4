@@ -21,8 +21,8 @@ from typing import Literal
 
 
 class UnitAccessoryInfo(pydantic.BaseModel):
-    accessory_id: int
     accessory_owning_user_id: int
+    accessory_id: int
     level: int
     max_level: int
     exp: int
@@ -38,7 +38,7 @@ class UnitAccessoryWearingInfo(pydantic.BaseModel):
 class UnitAccessoryInfoResponse(pydantic.BaseModel):
     accessory_list: list[UnitAccessoryInfo]
     wearing_info: list[UnitAccessoryWearingInfo]
-    especial_create_flag: bool
+    especial_create_flag: bool  # this seems controlling some accessory behavior
 
 
 class UnitAccessoryMaterial(pydantic.BaseModel):
@@ -267,8 +267,32 @@ class UnitRemovableSkillSellResponse(pydantic.BaseModel):
 
 @idol.register("unit", "accessoryAll")
 async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessoryInfoResponse:
-    util.stub("unit", "accessoryAll", context.raw_request_data)
-    return UnitAccessoryInfoResponse(accessory_list=[], wearing_info=[], especial_create_flag=False)
+    current_user = await user.get_current(context)
+    accessory_list: list[UnitAccessoryInfo] = []
+    wearing_info: list[UnitAccessoryWearingInfo] = []
+
+    async for acc in unit.get_accessories(context, current_user):
+        level, max_level = await unit.get_accessory_level(context, acc.accessory_id, acc.exp, acc.rank_up_count)
+        accessory_list.append(
+            UnitAccessoryInfo(
+                accessory_owning_user_id=acc.id,
+                accessory_id=acc.accessory_id,
+                level=level,
+                max_level=max_level,
+                exp=acc.exp,
+                rank_up_count=acc.rank_up_count,
+                favorite_flag=acc.favorite_flag,
+            )
+        )
+        if acc.equipping_unit_owning_user_id is not None:
+            wearing_info.append(
+                UnitAccessoryWearingInfo(
+                    accessory_owning_user_id=acc.id, unit_owning_user_id=acc.equipping_unit_owning_user_id
+                )
+            )
+    return UnitAccessoryInfoResponse(
+        accessory_list=accessory_list, wearing_info=wearing_info, especial_create_flag=False
+    )
 
 
 @idol.register("unit", "accessoryMaterialAll")

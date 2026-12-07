@@ -1325,3 +1325,30 @@ async def tupleize_unit_id_and_type(context: idol.BasicSchoolIdolContext, unit_i
         unit_type_ids[7],
         unit_type_ids[8],
     )
+
+
+async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.User):
+    q = sqlalchemy.select(main.Accessory).where(main.Accessory.user_id == user.id)
+    result = await context.db.main.stream_scalars(q)
+    async for i in result:
+        yield i
+
+
+async def get_accessory_level(
+    context: idol.BasicSchoolIdolContext, accessory_id: int, exp: int, rank_up_count: int = 0
+):
+    accessory = await context.db.unit.get(unit.Accessory, accessory_id)
+    if accessory is None:
+        raise ValueError("invalid accessory_id")
+    if accessory.default_max_level is None or accessory.max_level is None:
+        raise ValueError("missing accessory level caps")
+
+    max_level = min(accessory.default_max_level + rank_up_count, accessory.max_level)
+    query = sqlalchemy.select(sqlalchemy.func.max(unit.AccessoryLevel.level)).where(
+        unit.AccessoryLevel.accessory_id == accessory_id,
+        unit.AccessoryLevel.level < max_level,
+        unit.AccessoryLevel.next_exp > 0,
+        unit.AccessoryLevel.next_exp <= exp,
+    )
+    result = await context.db.unit.execute(query)
+    return (result.scalar() or 0) + 1, max_level
