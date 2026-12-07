@@ -7,9 +7,12 @@ import pydantic
 import sqlalchemy
 
 from . import advanced
+from . import exchange
+from . import item
 from . import item_model
 from . import live
 from . import live_model
+from . import unit
 from . import unit_model
 from .. import const
 from .. import idol
@@ -225,6 +228,57 @@ async def remove_incentive(context: idol.BasicSchoolIdolContext, incentive: main
     # TODO: Move to incentive history
     await context.db.main.delete(incentive)
     await context.db.main.flush()
+
+
+async def sell_presentbox_units(context: idol.BasicSchoolIdolContext, user: main.User, rarity_ids: set[int]):
+    incentives = await get_presentbox(
+        context, user, FilterConfig(category=RewardCategory.MEMBERS, filter=[0, 0]), limit=0
+    )
+    total = 0
+    sold = False
+    exchange_amounts: dict[int, int] = {}
+    for incentive in incentives:
+        if incentive.unit_rarity is not None and incentive.unit_rarity not in rarity_ids:
+            continue
+
+        unit_info = await unit.get_unit_info(context, incentive.item_id)
+        if unit_info is None or unit_info.rarity not in rarity_ids:
+            continue
+
+        unit_item = await resolve_incentive(context, user, incentive)
+        if isinstance(unit_item, unit_model.UnitItem):
+            stats = await unit.get_unit_stats_from_unit_data(
+                context,
+                unit.UnitStatsCalculationID(
+                    unit_id=unit_item.unit_id,
+                    exp=unit_item.exp,
+                    max_level=unit_item.max_level,
+                    level_limit_id=unit_item.level_limit_id,
+                ),
+            )
+            sale_price = stats.sale_price
+            if await exchange.should_give_sticker(context, unit_item.unit_id):
+                point_id = await unit.get_exchange_point_id_by_unit_id(context, unit_item.unit_id)
+                if point_id > 0:
+                    exchange_amounts[point_id] = exchange_amounts.get(point_id, 0) + incentive.amount
+        else:
+            pattern = await unit.get_unit_level_up_pattern(context, unit_info.unit_level_up_pattern_id)
+            sale_price = pattern[0].sale_price
+
+        total += sale_price * incentive.amount
+        await remove_incentive(context, incentive)
+        sold = True
+
+    if not sold:
+        return None
+
+    exchange_points: list[exchange.ExchangePointInfo] = []
+    for point_id, amount in exchange_amounts.items():
+        await exchange.add_exchange_point(context, user, point_id, amount)
+        exchange_points.append(exchange.ExchangePointInfo(rarity=point_id, exchange_point=amount))
+
+    reward_box_flag = not bool(await advanced.add_item(context, user, item.game_coin(total)))
+    return total, reward_box_flag, exchange_points
 
 
 async def has_at_least_one(

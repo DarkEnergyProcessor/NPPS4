@@ -13,6 +13,7 @@ from ..system import ad_model
 from ..system import advanced
 from ..system import class_system as class_system_module
 from ..system import common
+from ..system import exchange
 from ..system import item_model
 from ..system import museum
 from ..system import reward
@@ -120,6 +121,17 @@ class RewardHistoryResponse(pydantic.BaseModel):
     limit: int = 20
     history: list[IncentiveItem]
     ad_info: ad_model.AdInfo
+
+
+class RewardSellUnitRequest(pydantic.BaseModel):
+    rarity_list: list[int]
+
+
+class RewardSellUnitResponse(user.UserDiffMixin):
+    total: int
+    """Amount of G"""
+    reward_box_flag: bool
+    get_exchange_point_list: list[exchange.ExchangePointInfo]
 
 
 @idol.register("reward", "rewardList")
@@ -294,3 +306,25 @@ async def reward_rewardhistory(
     # TODO
     util.stub("reward", "rewardHistory", request)
     return RewardHistoryResponse(item_count=0, history=[], ad_info=ad_model.AdInfo())
+
+
+@idol.register("reward", "sellUnit")
+async def reward_sellunit(context: idol.SchoolIdolUserParams, request: RewardSellUnitRequest) -> RewardSellUnitResponse:
+    rarity_ids = set(request.rarity_list)
+    if not rarity_ids or not rarity_ids <= {1, 2, 3, 5}:
+        raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_DISPOSE)
+
+    current_user = await user.get_current(context)
+    before_user = await user.get_user_info(context, current_user)
+    sale = await reward.sell_presentbox_units(context, current_user, rarity_ids)
+    if sale is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_INCENTIVE_NONE)
+
+    total, reward_box_flag, exchange_points = sale
+    return RewardSellUnitResponse(
+        before_user_info=before_user,
+        after_user_info=await user.get_user_info(context, current_user),
+        total=total,
+        reward_box_flag=reward_box_flag,
+        get_exchange_point_list=exchange_points,
+    )
