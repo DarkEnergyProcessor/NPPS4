@@ -23,10 +23,10 @@ from .. import util
 from ..db import achievement
 from ..db import main
 
-from typing import Any
+from typing import Any, Callable
 
 ACHIEVEMENT_REWARD_DEFAULT = [item.base_loveca(1)]
-ACHIEVEMENT_RESET_PERIODS = {
+ACHIEVEMENT_RESET_PERIODS: dict[int, Callable[[int], int]] = {
     1: util.get_days_since_unix,
     2: util.get_weeks_since_unix,
     3: util.get_months_since_unix,

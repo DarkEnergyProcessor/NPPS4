@@ -15,6 +15,10 @@ NPPS4 is a Python 3.12+ FastAPI server for the discontinued Love Live! School Id
 ## Rules
 
 - Follow `CONTRIBUTE.md`: format Python with Black at 120 columns. Group imports as standard library, third party, project-relative modules, then `typing`; sort each group. Use `import module` for standard library and third party packages, and import whole project modules with relative `from ... import module`. Type function parameters; use Python 3.12 generic syntax and `collections.abc` for collection protocols.
+- If requirements are unclear, **DO NOT second-guess requirements!** Ask for clarification!
+- Do not try to overcomplicate implementation. If an implementation becomes complex, it may need more clarification.
+- Type annotation is a MUST! Annotating function parameter types are often more readable than long docstring.
+  - However, annotating function return type is optional, except for endpoint registration where it's required.
 - Never commit or roll back a database transaction inside gameplay or system functions. The `BasicSchoolIdolContext` manager in `npps4/idol/session.py` owns commit, rollback, and cleanup; use `await context.db.main.flush()` when pending writes must reach the database before context exit.
 - Database-related changes:
   - When making database table: foreign key always reference the variable/field directly, not with strings. The table name (when using string ref) is implementation-detail.
@@ -30,5 +34,9 @@ NPPS4 is a Python 3.12+ FastAPI server for the discontinued Love Live! School Id
 
 ## Workflow
 
-- Agents may inspect files and write code. Due to sandbox constraints, the human might need to run most project commands manually, especially Black formatting and Alembic migrations. Give the exact commands needed and state which checks were not run; do not claim manual commands passed.
+- Agents may inspect files and write code. Due to sandbox constraints, the human might need to run most project commands manually, especially Black formatting, Alembic migrations, and Pyright syntax check. Give the exact commands needed and state which checks were not run; do not claim manual commands passed.
 - The human writes and submits the PR. Do not create a PR or write its description; give the human a concise summary of code changes and any database schema changes instead.
+
+## Additional Instruction
+
+If AGENTS.local.md exist, read that as well as part of your instruction.
