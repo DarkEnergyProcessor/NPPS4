@@ -17,11 +17,105 @@ from ..system import unit
 from ..system import unit_model
 from ..system import user
 
+from typing import Literal
+
+
+class UnitAccessoryInfo(pydantic.BaseModel):
+    accessory_id: int
+    accessory_owning_user_id: int
+    level: int
+    max_level: int
+    exp: int
+    rank_up_count: int
+    favorite_flag: bool
+
+
+class UnitAccessoryWearingInfo(pydantic.BaseModel):
+    accessory_owning_user_id: int
+    unit_owning_user_id: int
+
 
 class UnitAccessoryInfoResponse(pydantic.BaseModel):
-    accessory_list: list
-    wearing_info: list
+    accessory_list: list[UnitAccessoryInfo]
+    wearing_info: list[UnitAccessoryWearingInfo]
     especial_create_flag: bool
+
+
+class UnitAccessoryMaterial(pydantic.BaseModel):
+    accessory_id: int
+    amount: int
+
+
+class UnitAccessoryMaterialAllResponse(pydantic.BaseModel):
+    accessory_material_list: list[UnitAccessoryMaterial]
+
+
+class UnitAccessoryTabAsset(pydantic.BaseModel):
+    unit_type_id: int
+    asset_path: str
+
+
+class UnitAccessoryTab(pydantic.BaseModel):
+    tab_name: str
+    asset_list: list[UnitAccessoryTabAsset]
+
+
+class UnitAccessoryTabResponse(pydantic.BaseModel):
+    tab_list: list[UnitAccessoryTab]
+
+
+class UnitCreateAccessoryRequest(pydantic.BaseModel):
+    unit_owning_user_ids: list[tuple[int, int]]
+    client_timestamp: int
+
+
+class UnitCreatedAccessory(UnitAccessoryInfo):
+    reward_box_flag: Literal[False]
+
+
+class UnitAccessoryRewardBoxEntry(pydantic.BaseModel):
+    accessory_id: int
+    reward_box_flag: Literal[True]
+
+
+class UnitCreateAccessoryResponse(pydantic.BaseModel):
+    created_accessory: list[UnitCreatedAccessory | UnitAccessoryRewardBoxEntry]
+    after_user_info: user.UserInfoData
+    get_exchange_point_list: list[exchange.ExchangePointInfo]
+    unit_removable_skill: unit_model.RemovableSkillOwningInfo
+
+
+class UnitWearAccessoryRequest(pydantic.BaseModel):
+    wear: list[UnitAccessoryWearingInfo]
+    remove: list[UnitAccessoryWearingInfo]
+
+
+class UnitSaleAccessoryRequest(pydantic.BaseModel):
+    accessory_owning_user_ids: list[int]
+    material_list: list[UnitAccessoryMaterial]
+
+
+class UnitSaleAccessoryResponse(pydantic.BaseModel):
+    after_user_info: user.UserInfoData
+    reward_box_flag: bool
+
+
+class UnitMergeAccessoryRequest(pydantic.BaseModel):
+    base_accessory_owning_user_id: int
+    accessory_owning_user_ids: list[int]
+    material_list: list[UnitAccessoryMaterial]
+    merge_type: int
+
+
+class UnitMergeAccessoryResponse(pydantic.BaseModel):
+    before: UnitAccessoryInfo
+    after: UnitAccessoryInfo
+    after_user_info: user.UserInfoData
+
+
+class UnitFavoriteAccessoryRequest(pydantic.BaseModel):
+    accessory_owning_user_id: int
+    favorite_flag: int
 
 
 class UnitDeckPositionInfoResponse(pydantic.BaseModel):
@@ -173,9 +267,56 @@ class UnitRemovableSkillSellResponse(pydantic.BaseModel):
 
 @idol.register("unit", "accessoryAll")
 async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessoryInfoResponse:
-    # TODO
     util.stub("unit", "accessoryAll", context.raw_request_data)
     return UnitAccessoryInfoResponse(accessory_list=[], wearing_info=[], especial_create_flag=False)
+
+
+@idol.register("unit", "accessoryMaterialAll")
+async def unit_accessorymaterialall(context: idol.SchoolIdolUserParams) -> UnitAccessoryMaterialAllResponse:
+    util.stub("unit", "accessoryMaterialAll", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+
+
+@idol.register("unit", "accessoryTab")
+async def unit_accessorytab(context: idol.SchoolIdolUserParams) -> UnitAccessoryTabResponse:
+    util.stub("unit", "accessoryTab", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+
+
+@idol.register("unit", "createAccessory")
+async def unit_createaccessory(
+    context: idol.SchoolIdolUserParams, request: UnitCreateAccessoryRequest
+) -> UnitCreateAccessoryResponse:
+    util.stub("unit", "createAccessory", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+
+
+@idol.register("unit", "wearAccessory")
+async def unit_wearaccessory(context: idol.SchoolIdolUserParams, request: UnitWearAccessoryRequest) -> None:
+    util.stub("unit", "wearAccessory", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+
+
+@idol.register("unit", "mergeAccessory")
+async def unit_mergeaccessory(
+    context: idol.SchoolIdolUserParams, request: UnitMergeAccessoryRequest
+) -> UnitMergeAccessoryResponse:
+    util.stub("unit", "mergeAccessory", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+
+
+@idol.register("unit", "saleAccessory")
+async def unit_saleaccessory(
+    context: idol.SchoolIdolUserParams, request: UnitSaleAccessoryRequest
+) -> UnitSaleAccessoryResponse:
+    util.stub("unit", "saleAccessory", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+
+
+@idol.register("unit", "favoriteAccessory")
+async def unit_favoriteaccessory(context: idol.SchoolIdolUserParams, request: UnitFavoriteAccessoryRequest) -> None:
+    util.stub("unit", "favoriteAccessory", context.raw_request_data)
+    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
 
 
 @idol.register("unit", "deckInfo")
