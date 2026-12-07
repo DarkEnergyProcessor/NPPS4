@@ -1347,6 +1347,10 @@ async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.Us
             yield i
 
 
+async def get_accessory(context: idol.BasicSchoolIdolContext, /, accessory_owning_user_id: int):
+    return await context.db.main.get(main.Accessory, accessory_owning_user_id)
+
+
 async def get_accessory_level(
     context: idol.BasicSchoolIdolContext, accessory_id: int, exp: int, rank_up_count: int = 0
 ):

@@ -345,7 +345,12 @@ async def unit_saleaccessory(
 @idol.register("unit", "favoriteAccessory")
 async def unit_favoriteaccessory(context: idol.SchoolIdolUserParams, request: UnitFavoriteAccessoryRequest) -> None:
     util.stub("unit", "favoriteAccessory", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    current_user = await user.get_current(context)
+    accessory = await unit.get_accessory(context, request.accessory_owning_user_id)
+    if accessory is None or accessory.user_id != current_user.id:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    accessory.favorite_flag = bool(request.favorite_flag)
 
 
 @idol.register("unit", "deckInfo")
