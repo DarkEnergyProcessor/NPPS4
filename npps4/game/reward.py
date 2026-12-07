@@ -223,7 +223,6 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
         RewardOrder.ORDER_ASCENDING in request.order,
         RewardOrder.BY_EXPIRE_DATE in request.order,
     )
-    reward_count = len(incentives)
     reward_item_list: list[RewardIncentiveItem] = []
     need_check_unit_ach = False
     achievement_update = []
@@ -277,7 +276,7 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
         new_achievement_cnt=len(achievement_list.new),
         reward_num=total_presentbox,
         opened_num=opened,
-        total_num=reward_count,
+        total_num=total_presentbox,
         order=request.order,
         upper_limit=False,
         reward_item_list=reward_item_list,
