@@ -5,6 +5,7 @@ import pydantic
 from .. import const
 from .. import idol
 from .. import util
+from ..db import main
 from ..system import achievement
 from ..system import advanced
 from ..system import album
@@ -28,6 +29,23 @@ class UnitAccessoryInfo(pydantic.BaseModel):
     exp: int
     rank_up_count: int
     favorite_flag: bool
+
+
+async def get_accessory_response_info(
+    context: idol.BasicSchoolIdolContext, accessory: main.Accessory
+) -> UnitAccessoryInfo:
+    level, max_level = await unit.get_accessory_level(
+        context, accessory.accessory_id, accessory.exp, accessory.rank_up_count
+    )
+    return UnitAccessoryInfo(
+        accessory_owning_user_id=accessory.id,
+        accessory_id=accessory.accessory_id,
+        level=level,
+        max_level=max_level,
+        exp=accessory.exp,
+        rank_up_count=accessory.rank_up_count,
+        favorite_flag=accessory.favorite_flag,
+    )
 
 
 class UnitAccessoryWearingInfo(pydantic.BaseModel):
@@ -104,10 +122,10 @@ class UnitMergeAccessoryRequest(pydantic.BaseModel):
     base_accessory_owning_user_id: int
     accessory_owning_user_ids: list[int]
     material_list: list[UnitAccessoryMaterial]
-    merge_type: int
+    merge_type: Literal[0, 1]
 
 
-class UnitMergeAccessoryResponse(pydantic.BaseModel):
+class UnitMergeAccessoryResponse(user.UserDiffMixin):
     before: UnitAccessoryInfo
     after: UnitAccessoryInfo
     after_user_info: user.UserInfoData
@@ -272,18 +290,7 @@ async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessory
     wearing_info: list[UnitAccessoryWearingInfo] = []
 
     async for acc in unit.get_accessories(context, current_user):
-        level, max_level = await unit.get_accessory_level(context, acc.accessory_id, acc.exp, acc.rank_up_count)
-        accessory_list.append(
-            UnitAccessoryInfo(
-                accessory_owning_user_id=acc.id,
-                accessory_id=acc.accessory_id,
-                level=level,
-                max_level=max_level,
-                exp=acc.exp,
-                rank_up_count=acc.rank_up_count,
-                favorite_flag=acc.favorite_flag,
-            )
-        )
+        accessory_list.append(await get_accessory_response_info(context, acc))
         if acc.equipping_unit_owning_user_id is not None:
             wearing_info.append(
                 UnitAccessoryWearingInfo(
@@ -327,7 +334,7 @@ async def unit_wearaccessory(context: idol.SchoolIdolUserParams, request: UnitWe
     for pair in request.remove:
         unit_data = await unit.get_unit(context, pair.unit_owning_user_id)
         unit.validate_unit(current_user, unit_data)
-        accessory = await unit.get_accessory(context, pair.accessory_owning_user_id, for_update=True)
+        accessory = await unit.get_accessory(context, pair.accessory_owning_user_id)
         if (
             accessory is None
             or accessory.user_id != current_user.id
@@ -344,7 +351,7 @@ async def unit_wearaccessory(context: idol.SchoolIdolUserParams, request: UnitWe
     for pair in request.wear:
         unit_data = await unit.get_unit(context, pair.unit_owning_user_id)
         unit.validate_unit(current_user, unit_data)
-        accessory = await unit.get_accessory(context, pair.accessory_owning_user_id, for_update=True)
+        accessory = await unit.get_accessory(context, pair.accessory_owning_user_id)
         if (
             accessory is None
             or accessory.user_id != current_user.id
@@ -360,12 +367,70 @@ async def unit_wearaccessory(context: idol.SchoolIdolUserParams, request: UnitWe
         await context.db.main.flush()
 
 
-@idol.register("unit", "mergeAccessory")
+@idol.register("unit", "mergeAccessory", batchable=False)
 async def unit_mergeaccessory(
     context: idol.SchoolIdolUserParams, request: UnitMergeAccessoryRequest
 ) -> UnitMergeAccessoryResponse:
-    util.stub("unit", "mergeAccessory", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    current_user = await user.get_current(context)
+    rank_up = request.merge_type == 1
+
+    base_id = request.base_accessory_owning_user_id
+    owning_ids = set(request.accessory_owning_user_ids)
+    if base_id in owning_ids:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    material_amounts: dict[int, int] = {}
+    for material in request.material_list:
+        material_amounts[material.accessory_id] = material_amounts.get(material.accessory_id, 0) + material.amount
+    if any(amount < 0 for amount in material_amounts.values()):
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+    material_amounts = {accessory_id: amount for accessory_id, amount in material_amounts.items() if amount}
+
+    base = await unit.get_accessory(context, base_id)
+    if base is None or base.user_id != current_user.id:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    before_user_info = await user.get_user_info(context, current_user)
+    consumed: list[main.Accessory] = []
+    total_cost = 0
+    total_gain = 0
+
+    before = await get_accessory_response_info(context, base)
+    for owning_id in owning_ids:
+        accessory = await unit.get_accessory(context, owning_id)
+        if accessory is None or accessory.user_id != current_user.id:
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+        if accessory.favorite_flag:
+            raise idol.error.by_code(idol.error.ERROR_CODE_IGNORE_FAVORITE_FLAG)
+
+        cost, gain = await unit.get_accessory_merge_value(context, base, accessory, rank_up)
+        total_cost += cost
+        total_gain += gain
+        consumed.append(accessory)
+
+    for accessory_id, amount in material_amounts.items():
+        materials = await unit.get_accessory_material_object(context, current_user, accessory_id, amount)
+        if len(materials) != amount:
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+        cost, gain = await unit.get_accessory_material_merge_value(context, base, accessory_id, amount, rank_up)
+        total_cost += cost
+        total_gain += gain
+        consumed.extend(materials)
+
+    if current_user.game_coin < total_cost:
+        raise idol.error.by_code(idol.error.ERROR_CODE_NOT_ENOUGH_GAME_COIN)
+
+    await unit.merge_accessory(context, base, consumed, rank_up, total_gain)
+
+    current_user.game_coin -= total_cost
+    await context.db.main.flush()
+    return UnitMergeAccessoryResponse(
+        before=before,
+        after=await get_accessory_response_info(context, base),
+        before_user_info=before_user_info,
+        after_user_info=await user.get_user_info(context, current_user),
+    )
 
 
 @idol.register("unit", "saleAccessory", batchable=False)

@@ -1362,10 +1362,8 @@ async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.Us
             yield i
 
 
-async def get_accessory(
-    context: idol.BasicSchoolIdolContext, /, accessory_owning_user_id: int, *, for_update: bool = False
-):
-    return await context.db.main.get(main.Accessory, accessory_owning_user_id, with_for_update=for_update)
+async def get_accessory(context: idol.BasicSchoolIdolContext, /, accessory_owning_user_id: int):
+    return await context.db.main.get(main.Accessory, accessory_owning_user_id)
 
 
 async def get_worn_accessory(context: idol.BasicSchoolIdolContext, /, unit_owning_user_id: int):
@@ -1450,6 +1448,88 @@ async def get_accessory_material_object(
     )
     result = await context.db.main.execute(q)
     return list(result.scalars())
+
+
+async def get_accessory_merge_value(
+    context: idol.BasicSchoolIdolContext,
+    base: main.Accessory,
+    accessory: main.Accessory,
+    rank_up: bool,
+) -> tuple[int, int]:
+    accessory_id = accessory.accessory_id
+    info = await get_accessory_info(context, accessory_id)
+    if info is None or info.is_material:
+        raise ValueError("invalid merge input type")
+
+    if rank_up and accessory_id != base.accessory_id:
+        raise ValueError("rank-up requires a copy of the base accessory")
+
+    level, _ = await get_accessory_level(context, accessory_id, accessory.exp, accessory.rank_up_count)
+    level_info = await context.db.unit.get(unit.AccessoryLevel, (accessory_id, level))
+    if level_info is None:
+        raise ValueError("missing merge input level")
+    return level_info.merge_cost, 1 if rank_up else level_info.grant_exp
+
+
+async def get_accessory_material_merge_value(
+    context: idol.BasicSchoolIdolContext,
+    base: main.Accessory,
+    accessory_id: int,
+    amount: int,
+    rank_up: bool,
+) -> tuple[int, int]:
+    info = await get_accessory_info(context, accessory_id)
+    if info is None or not info.is_material:
+        raise ValueError("invalid merge input type")
+    if info.effect_type != (2 if rank_up else 1):
+        raise ValueError("material does not match merge type")
+
+    level_info = await context.db.unit.get(unit.AccessoryLevel, (accessory_id, 1))
+    if level_info is None:
+        raise ValueError("missing merge input level")
+
+    cost = level_info.merge_cost * amount
+    if not rank_up:
+        return cost, level_info.grant_exp * amount
+
+    base_info = await get_accessory_info(context, base.accessory_id)
+    if base_info is None:
+        raise ValueError("missing base accessory info")
+    requirement = await context.db.unit.get(unit.AccessoryLevelLimitOver, (base_info.rarity, info.rarity))
+    if requirement is None or requirement.amount <= 0 or amount % requirement.amount:
+        raise ValueError("invalid rank-up material amount")
+    return cost, amount // requirement.amount
+
+
+async def merge_accessory(
+    context: idol.BasicSchoolIdolContext,
+    base: main.Accessory,
+    consumed: collections.abc.Sequence[main.Accessory],
+    rank_up: bool,
+    gain: int,
+):
+    info = await get_accessory_info(context, base.accessory_id)
+    if info is None or info.is_material or info.default_max_level is None or info.max_level is None:
+        raise ValueError("invalid base accessory")
+    if not consumed or gain <= 0:
+        raise ValueError("no merge gain")
+
+    if rank_up:
+        max_rank = info.max_level - info.default_max_level
+        if base.rank_up_count >= max_rank:
+            raise ValueError("accessory is already at maximum rank")
+        base.rank_up_count = min(base.rank_up_count + gain, max_rank)
+    else:
+        level, max_level = await get_accessory_level(context, base.accessory_id, base.exp, base.rank_up_count)
+        if level >= max_level:
+            raise ValueError("accessory is already at its level cap")
+        cap = await context.db.unit.get(unit.AccessoryLevel, (base.accessory_id, max_level - 1))
+        if cap is None or cap.next_exp <= base.exp:
+            raise ValueError("invalid accessory EXP cap")
+        base.exp = min(base.exp + gain, cap.next_exp)
+
+    for accessory in consumed:
+        await context.db.main.delete(accessory)
 
 
 async def sell_accessory(context: idol.BasicSchoolIdolContext, /, accessory: main.Accessory) -> int:
