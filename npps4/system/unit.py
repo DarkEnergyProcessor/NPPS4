@@ -1327,11 +1327,24 @@ async def tupleize_unit_id_and_type(context: idol.BasicSchoolIdolContext, unit_i
     )
 
 
+async def is_material_accessory(context: idol.BasicSchoolIdolContext, *accessory_ids: int):
+    q = sqlalchemy.select(unit.Accessory.accessory_id, unit.Accessory.is_material).where(
+        unit.Accessory.accessory_id.in_(accessory_ids)
+    )
+    result = await context.db.unit.execute(q)
+    return {k: bool(v) for k, v in result.all()}
+
+
 async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.User):
     q = sqlalchemy.select(main.Accessory).where(main.Accessory.user_id == user.id)
-    result = await context.db.main.stream_scalars(q)
-    async for i in result:
-        yield i
+    result = await context.db.main.execute(q)
+    accessories_all = list(result.scalars())
+    accessory_ids = set(acc.accessory_id for acc in accessories_all)
+    acc_is_material = await is_material_accessory(context, *accessory_ids)
+
+    for i in accessories_all:
+        if not acc_is_material.get(i.accessory_id, False):
+            yield i
 
 
 async def get_accessory_level(
@@ -1352,3 +1365,20 @@ async def get_accessory_level(
     )
     result = await context.db.unit.execute(query)
     return (result.scalar() or 0) + 1, max_level
+
+
+async def get_accessory_materials(context: idol.BasicSchoolIdolContext, /, user: main.User):
+    q = (
+        sqlalchemy.select(main.Accessory.accessory_id, sqlalchemy.func.count(main.Accessory.id))
+        .where(main.Accessory.user_id == user.id)
+        .group_by(main.Accessory.accessory_id)
+    )
+    result = await context.db.main.execute(q)
+    accessory_counts = {k: v for k, v in result.all()}
+
+    is_acc_material_list = await is_material_accessory(context, *accessory_counts.keys())
+    for accid, is_material in is_acc_material_list.items():
+        if accid in accessory_counts and not is_material:
+            del accessory_counts[accid]
+
+    return accessory_counts

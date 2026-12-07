@@ -297,8 +297,13 @@ async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessory
 
 @idol.register("unit", "accessoryMaterialAll")
 async def unit_accessorymaterialall(context: idol.SchoolIdolUserParams) -> UnitAccessoryMaterialAllResponse:
-    util.stub("unit", "accessoryMaterialAll", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    current_user = await user.get_current(context)
+    return UnitAccessoryMaterialAllResponse(
+        accessory_material_list=[
+            UnitAccessoryMaterial(accessory_id=k, amount=v)
+            for k, v in (await unit.get_accessory_materials(context, current_user)).items()
+        ]
+    )
 
 
 @idol.register("unit", "accessoryTab")

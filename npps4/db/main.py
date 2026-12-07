@@ -338,7 +338,7 @@ class Accessory(common.Base, kw_only=True):
     user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
         common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
     )
-    accessory_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    accessory_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(index=True)
     exp: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default=0)
     rank_up_count: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=0)
     favorite_flag: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
