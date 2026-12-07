@@ -333,6 +333,20 @@ class UnitRemovableSkill(common.Base, kw_only=True):
     __table_args__ = (sqlalchemy.UniqueConstraint(unit_owning_user_id, unit_removable_skill_id),)
 
 
+class Accessory(common.Base, kw_only=True):
+    id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
+    user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+    accessory_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    exp: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default=0)
+    rank_up_count: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=0)
+    favorite_flag: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
+    equipping_unit_owning_user_id: sqlalchemy.orm.Mapped[int | None] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(Unit.id), unique=True, default=None
+    )
+
+
 class LiveInProgress(common.Base, kw_only=True):
     id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
     user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
