@@ -315,8 +315,27 @@ async def unit_accessorymaterialall(context: idol.SchoolIdolUserParams) -> UnitA
 
 @idol.register("unit", "accessoryTab")
 async def unit_accessorytab(context: idol.SchoolIdolUserParams) -> UnitAccessoryTabResponse:
-    util.stub("unit", "accessoryTab", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    util.stub("unit", "accessoryTab")
+    tabs = (
+        ("μ’s", range(1, 10), range(1, 10)),
+        ("Aqours", range(101, 110), range(10, 19)),
+        ("Nijigasaki", (201, 202, 203, 204, 205, 206, 207, 208, 209, 212, 213, 214), range(24, 36)),
+        ("Liella!", range(301, 310), (19, 20, 21, 22, 23, 36, 37, 38, 39)),
+    )
+    return UnitAccessoryTabResponse(
+        tab_list=[
+            UnitAccessoryTab(
+                tab_name=name,
+                asset_list=[
+                    UnitAccessoryTabAsset(
+                        unit_type_id=unit_type_id, asset_path=f"assets/image/accessory/list/list_{asset_id}.png"
+                    )
+                    for unit_type_id, asset_id in zip(unit_type_ids, asset_ids, strict=True)
+                ],
+            )
+            for name, unit_type_ids, asset_ids in tabs
+        ]
+    )
 
 
 @idol.register("unit", "createAccessory")
