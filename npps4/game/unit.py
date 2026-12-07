@@ -320,10 +320,44 @@ async def unit_createaccessory(
     raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
 
 
-@idol.register("unit", "wearAccessory")
+@idol.register("unit", "wearAccessory", batchable=False)
 async def unit_wearaccessory(context: idol.SchoolIdolUserParams, request: UnitWearAccessoryRequest) -> None:
-    util.stub("unit", "wearAccessory", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    current_user = await user.get_current(context)
+
+    for pair in request.remove:
+        unit_data = await unit.get_unit(context, pair.unit_owning_user_id)
+        unit.validate_unit(current_user, unit_data)
+        accessory = await unit.get_accessory(context, pair.accessory_owning_user_id, for_update=True)
+        if (
+            accessory is None
+            or accessory.user_id != current_user.id
+            or accessory.equipping_unit_owning_user_id != unit_data.id
+        ):
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+        unit.set_accessory_wearer(accessory, None)
+
+    # Release slots before assigning them again, including when moving or swapping accessories.
+    if request.remove:
+        await context.db.main.flush()
+
+    for pair in request.wear:
+        unit_data = await unit.get_unit(context, pair.unit_owning_user_id)
+        unit.validate_unit(current_user, unit_data)
+        accessory = await unit.get_accessory(context, pair.accessory_owning_user_id, for_update=True)
+        if (
+            accessory is None
+            or accessory.user_id != current_user.id
+            or accessory.equipping_unit_owning_user_id is not None
+            or await unit.get_worn_accessory(context, unit_data.id) is not None
+            or not await unit.can_wear_accessory(context, accessory, unit_data)
+        ):
+            raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+        unit.set_accessory_wearer(accessory, unit_data)
+
+    if request.wear:
+        await context.db.main.flush()
 
 
 @idol.register("unit", "mergeAccessory")

@@ -368,6 +368,11 @@ async def remove_unit(context: idol.SchoolIdolParams, user: main.User, unit_data
     for removable_skill_id in unit_sis:
         await detach_unit_removable_skill(context, unit_data, removable_skill_id)
 
+    accessory = await get_worn_accessory(context, unit_data.id)
+    if accessory is not None:
+        set_accessory_wearer(accessory, None)
+        await context.db.main.flush()
+
     # Remove from unit
     await context.db.main.delete(unit_data)
     await context.db.main.flush()
@@ -1357,8 +1362,39 @@ async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.Us
             yield i
 
 
-async def get_accessory(context: idol.BasicSchoolIdolContext, /, accessory_owning_user_id: int):
-    return await context.db.main.get(main.Accessory, accessory_owning_user_id)
+async def get_accessory(
+    context: idol.BasicSchoolIdolContext, /, accessory_owning_user_id: int, *, for_update: bool = False
+):
+    return await context.db.main.get(main.Accessory, accessory_owning_user_id, with_for_update=for_update)
+
+
+async def get_worn_accessory(context: idol.BasicSchoolIdolContext, /, unit_owning_user_id: int):
+    query = sqlalchemy.select(main.Accessory).where(main.Accessory.equipping_unit_owning_user_id == unit_owning_user_id)
+    return await context.db.main.scalar(query)
+
+
+def set_accessory_wearer(accessory: main.Accessory, wearer: main.Unit | None):
+    accessory.equipping_unit_owning_user_id = wearer.id if wearer is not None else None
+
+
+async def can_wear_accessory(context: idol.BasicSchoolIdolContext, /, accessory: main.Accessory, wearer: main.Unit):
+    info = await get_accessory_info(context, accessory.accessory_id)
+    if info is None or info.is_material:
+        return False
+
+    special = await context.db.unit.get(unit.AccessorySpecial, accessory.accessory_id)
+    if special is None or special.unit_id == wearer.unit_id:
+        return True
+
+    level, _ = await get_accessory_level(context, accessory.accessory_id, accessory.exp, accessory.rank_up_count)
+    if level != info.max_level:
+        return False
+
+    original_unit = await get_unit_info(context, special.unit_id)
+    target_unit = await get_unit_info(context, wearer.unit_id)
+    return (
+        original_unit is not None and target_unit is not None and original_unit.unit_type_id == target_unit.unit_type_id
+    )
 
 
 async def get_accessory_level(
