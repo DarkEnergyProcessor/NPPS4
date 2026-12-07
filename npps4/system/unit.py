@@ -17,6 +17,7 @@ from .. import db
 from .. import idol
 from .. import idoltype
 from .. import util
+from ..db import game_mater
 from ..db import main
 from ..db import unit
 
@@ -1055,6 +1056,13 @@ async def get_exchange_point_id_by_unit_id(context: idol.BasicSchoolIdolContext,
             return 5
         case _:
             return 0
+
+
+def get_practice_material_exp(base_attribute_id: int, material_attribute_id: int, merge_exp: int) -> float:
+    all_attribute_id = 5
+    if material_attribute_id in (base_attribute_id, all_attribute_id):
+        return merge_exp * game_mater.GAME_SETTING.evolution_attribute_bonus
+    return merge_exp
 
 
 def get_exp_multiplier(evolution_type: const.EVOLUTION_BONUS_TYPE):

@@ -560,7 +560,7 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
 
     # Calculate total EXP and the cost
     exchange_point: dict[int, int] = {}
-    total_exp = 0
+    material_exp = 0.0
     merge_cost = 0
     skill_exp = 0
     member_count = 0
@@ -570,10 +570,10 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
         unit_info = await unit.get_unit_info(context, unit_data.unit_id)
         assert unit_info is not None
         unit_full_info, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
-        multipler = (source_unit_attribute == unit_info.attribute_id) * 0.2
         merge_cost = merge_cost + unit_stats.merge_cost
-        # Note: Flooring is correct behavior.
-        total_exp = total_exp + math.floor(unit_stats.merge_exp * (1 + multipler))
+        material_exp += unit.get_practice_material_exp(
+            source_unit_attribute, unit_info.attribute_id, unit_stats.merge_exp
+        )
         await unit.remove_unit(context, current_user, unit_data)
 
         # Give skill EXP
@@ -603,9 +603,10 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
                     context, unit_info.unit_level_up_pattern_id
                 )
                 unit_stats = unit_level_up_pattern[0]
-                multipler = (source_unit_attribute == unit_info.attribute_id) * 0.2
                 merge_cost = merge_cost + unit_stats.merge_cost * supp_unit.amount
-                total_exp = total_exp + math.floor(unit_stats.merge_exp * (1 + multipler)) * supp_unit.amount
+                material_exp += unit.get_practice_material_exp(
+                    source_unit_attribute, unit_info.attribute_id, unit_stats.merge_exp * supp_unit.amount
+                )
 
                 # Give skill EXP
                 if unit_info.default_unit_skill_id is not None:
@@ -630,8 +631,7 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
         (94, 5, 1),
     )[0]
     evolution_bonus = unit.get_exp_multiplier(evolution_type)
-    # FIXME: Rectify if it rounds down or up
-    total_exp = math.ceil(total_exp * evolution_bonus)
+    total_exp = math.ceil(math.floor(material_exp) * evolution_bonus)
 
     # Get unit max EXP and skill EXP
     max_exp = await unit.get_max_exp(context, source_unit, source_unit_info)
