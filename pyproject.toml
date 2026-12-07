@@ -17,7 +17,7 @@ dependencies = [
     "itsdangerous",
     "jinja2",
     "pycryptodome>=4",
-    "pydantic>=2",
+    "pydantic>=2.12",
     "pydantic-settings",
     "python-multipart",
     "PyYAML>=5.1",
