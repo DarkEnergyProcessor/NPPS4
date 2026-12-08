@@ -6,6 +6,7 @@ from .secretbox import honor_aqua
 from .secretbox import honor_lila
 from .secretbox import honor_myus
 from .secretbox import honor_niji
+from .secretbox import individual
 from .secretbox import regular_aqua
 from .secretbox import regular_myus
 from .. import schema
@@ -21,4 +22,5 @@ secretbox_data: list[schema.SecretboxData] = [
     bt_aqua_10x.data,
     honor_niji.data,
     honor_lila.data,
+    *individual.data,
 ]
