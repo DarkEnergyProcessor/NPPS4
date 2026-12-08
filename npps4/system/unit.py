@@ -1530,6 +1530,37 @@ async def get_worn_accessory(context: idol.BasicSchoolIdolContext, /, unit_ownin
     return await context.db.main.scalar(query)
 
 
+async def get_worn_accessory_stats(context: idol.BasicSchoolIdolContext, player_units: list[main.Unit]):
+    query = sqlalchemy.select(main.Accessory).where(
+        main.Accessory.equipping_unit_owning_user_id.in_(card.id for card in player_units)
+    )
+    accessories = {
+        accessory.equipping_unit_owning_user_id: accessory for accessory in await context.db.main.scalars(query)
+    }
+    result: list[tuple[int, int, int]] = []
+    for card in player_units:
+        accessory = accessories.get(card.id)
+        if accessory is None or accessory.user_id != card.user_id:
+            result.append((0, 0, 0))
+            continue
+        info = await get_accessory_info(context, accessory.accessory_id)
+        if info is None or info.is_material:
+            result.append((0, 0, 0))
+            continue
+        level, _ = await get_accessory_level(context, accessory.accessory_id, accessory.exp, accessory.rank_up_count)
+        level_info = await context.db.unit.get(unit.AccessoryLevel, (accessory.accessory_id, level))
+        if level_info is None:
+            raise ValueError("missing equipped accessory level")
+        result.append(
+            (
+                (info.smile_max or 0) - (level_info.smile_diff or 0),
+                (info.pure_max or 0) - (level_info.pure_diff or 0),
+                (info.cool_max or 0) - (level_info.cool_diff or 0),
+            )
+        )
+    return result
+
+
 def set_accessory_wearer(accessory: main.Accessory, wearer: main.Unit | None):
     accessory.equipping_unit_owning_user_id = wearer.id if wearer is not None else None
 
