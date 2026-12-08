@@ -1337,6 +1337,23 @@ async def get_accessory_info(context: idol.BasicSchoolIdolContext, accessory_id:
     return await context.db.unit.get(unit.Accessory, accessory_id)
 
 
+async def get_accessory_setting(context: idol.BasicSchoolIdolContext):
+    cached: unit.AccessoryBaseSetting | None = context.get_cache("get_accessory_setting", 1)
+    if cached is None:
+        q = (
+            sqlalchemy.select(unit.AccessoryBaseSetting)
+            .order_by(unit.AccessoryBaseSetting.accessory_base_setting_id.desc())
+            .limit(1)
+        )
+        cached = await context.db.unit.scalar(q)
+        if cached is None:
+            raise ValueError("missing accessory base settings")
+
+        context.set_cache("get_accessory_setting", 1, cached)
+
+    return cached
+
+
 async def is_material_accessories(context: idol.BasicSchoolIdolContext, *accessory_ids: int):
     q = sqlalchemy.select(unit.Accessory.accessory_id, unit.Accessory.is_material).where(
         unit.Accessory.accessory_id.in_(accessory_ids)
@@ -1348,6 +1365,90 @@ async def is_material_accessories(context: idol.BasicSchoolIdolContext, *accesso
 async def is_material_accessory(context: idol.BasicSchoolIdolContext, accessory_id: int):
     accessory_info = await get_accessory_info(context, accessory_id)
     return bool(accessory_info is not None and accessory_info.is_material)
+
+
+async def draw_accessory(
+    context: idol.BasicSchoolIdolContext,
+    first: unit_model.UnitInfoData,
+    second: unit_model.UnitInfoData,
+    preview_time: int,
+    now: int,
+):
+    if first.unit_id == second.unit_id:
+        q = sqlalchemy.select(unit.AccessorySpecial.accessory_id).where(unit.AccessorySpecial.unit_id == first.unit_id)
+        special = await context.db.unit.scalar(q)
+        if special is not None:
+            return special
+
+    q = sqlalchemy.select(unit.AccessoryLotteryCost)
+    costs = (await context.db.unit.scalars(q)).all()
+    score = 0
+    for card in (first, second):
+        values = {1: card.unit_rarity_id, 2: card.level, 3: card.unit_skill_level}
+        for cost in costs:
+            value = values.get(cost.status_type)
+            if value is not None and cost.from_value <= value <= cost.to_value:
+                score += cost.cost_value
+
+    q = (
+        sqlalchemy.select(unit.AccessoryLotteryList)
+        .join(
+            unit.AccessoryLotteryGroup,
+            unit.AccessoryLotteryGroup.accessory_lottery_group_id
+            == unit.AccessoryLotteryList.accessory_lottery_group_id,
+        )
+        .where(unit.AccessoryLotteryGroup.from_cost <= score, unit.AccessoryLotteryGroup.to_cost >= score)
+    )
+    entries = await context.db.unit.scalars(q)
+
+    ids: list[int] = []
+    weights: list[int] = []
+    for entry in entries:
+        start = util.datetime_to_timestamp(entry.start_date) if entry.start_date else None
+        end = util.datetime_to_timestamp(entry.end_date) if entry.end_date else None
+        # With only an end date, the client treats the end as exclusive.
+        if end is not None and start is None:
+            end -= 1
+
+        active = (start is None or start <= now) and (end is None or now <= end)
+        previewed = (start is None or start <= preview_time) and (end is None or preview_time <= end)
+        if active != previewed:
+            return None
+
+        if active:
+            ids.append(entry.accessory_id)
+            weights.append(entry.weight)
+    if not ids:
+        raise ValueError("empty accessory lottery pool")
+
+    return util.SYSRAND.choices(ids, weights=weights, k=1)[0]
+
+
+async def grant_accessories(context: idol.BasicSchoolIdolContext, user: main.User, accessory_id: int, amount: int):
+    info = await get_accessory_info(context, accessory_id)
+    settings = await get_accessory_setting(context)
+    if info is None or amount < 1:
+        raise ValueError("invalid accessory grant")
+
+    q = sqlalchemy.select(sqlalchemy.func.count(main.Accessory.id)).where(main.Accessory.user_id == user.id)
+    if info.is_material:
+        q = q.where(main.Accessory.accessory_id == accessory_id)
+        capacity = settings.owning_material_capacity
+    else:
+        materials = await context.db.unit.scalars(
+            sqlalchemy.select(unit.Accessory.accessory_id).where(unit.Accessory.is_material != 0)
+        )
+        q = q.where(main.Accessory.accessory_id.not_in(materials.all()))
+        capacity = settings.owning_capacity
+
+    owned = await context.db.main.scalar(q) or 0
+    if owned + amount > capacity:
+        return list[main.Accessory]()
+
+    rows = [main.Accessory(user_id=user.id, accessory_id=accessory_id) for _ in range(amount)]
+    context.db.main.add_all(rows)
+    await context.db.main.flush()
+    return rows
 
 
 async def get_accessories(context: idol.BasicSchoolIdolContext, /, user: main.User):

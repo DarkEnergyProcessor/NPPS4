@@ -134,6 +134,8 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
                 case _:
                     await item.add_item(context, user, i.item_id, i.amount)
                     return AddResult(True)
+        case const.ADD_TYPE.ACCESSORY:
+            return AddResult(bool(await unit.grant_accessories(context, user, i.item_id, i.amount)))
         case const.ADD_TYPE.UNIT:
             if await unit.is_support_member(context, i.item_id):
                 return AddResult(await unit.add_supporter_unit(context, user, i.item_id, i.amount))

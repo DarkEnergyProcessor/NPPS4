@@ -12,6 +12,7 @@ from ..system import album
 from ..system import common
 from ..system import exchange
 from ..system import item
+from ..system import item_model
 from ..system import museum
 from ..system import reward
 from ..system import unit
@@ -30,22 +31,20 @@ class UnitAccessoryInfo(pydantic.BaseModel):
     rank_up_count: int
     favorite_flag: bool
 
-
-async def get_accessory_response_info(
-    context: idol.BasicSchoolIdolContext, accessory: main.Accessory
-) -> UnitAccessoryInfo:
-    level, max_level = await unit.get_accessory_level(
-        context, accessory.accessory_id, accessory.exp, accessory.rank_up_count
-    )
-    return UnitAccessoryInfo(
-        accessory_owning_user_id=accessory.id,
-        accessory_id=accessory.accessory_id,
-        level=level,
-        max_level=max_level,
-        exp=accessory.exp,
-        rank_up_count=accessory.rank_up_count,
-        favorite_flag=accessory.favorite_flag,
-    )
+    @classmethod
+    async def from_accessory(cls, context: idol.BasicSchoolIdolContext, accessory: main.Accessory):
+        level, max_level = await unit.get_accessory_level(
+            context, accessory.accessory_id, accessory.exp, accessory.rank_up_count
+        )
+        return cls(
+            accessory_owning_user_id=accessory.id,
+            accessory_id=accessory.accessory_id,
+            level=level,
+            max_level=max_level,
+            exp=accessory.exp,
+            rank_up_count=accessory.rank_up_count,
+            favorite_flag=accessory.favorite_flag,
+        )
 
 
 class UnitAccessoryWearingInfo(pydantic.BaseModel):
@@ -88,7 +87,7 @@ class UnitCreateAccessoryRequest(pydantic.BaseModel):
 
 
 class UnitCreatedAccessory(UnitAccessoryInfo):
-    reward_box_flag: Literal[False]
+    reward_box_flag: Literal[False] = False
 
 
 class UnitAccessoryRewardBoxEntry(pydantic.BaseModel):
@@ -96,9 +95,8 @@ class UnitAccessoryRewardBoxEntry(pydantic.BaseModel):
     reward_box_flag: Literal[True]
 
 
-class UnitCreateAccessoryResponse(pydantic.BaseModel):
+class UnitCreateAccessoryResponse(user.UserDiffMixin):
     created_accessory: list[UnitCreatedAccessory | UnitAccessoryRewardBoxEntry]
-    after_user_info: user.UserInfoData
     get_exchange_point_list: list[exchange.ExchangePointInfo]
     unit_removable_skill: unit_model.RemovableSkillOwningInfo
 
@@ -114,7 +112,6 @@ class UnitSaleAccessoryRequest(pydantic.BaseModel):
 
 
 class UnitSaleAccessoryResponse(user.UserDiffMixin):
-    after_user_info: user.UserInfoData
     reward_box_flag: bool
 
 
@@ -128,7 +125,6 @@ class UnitMergeAccessoryRequest(pydantic.BaseModel):
 class UnitMergeAccessoryResponse(user.UserDiffMixin):
     before: UnitAccessoryInfo
     after: UnitAccessoryInfo
-    after_user_info: user.UserInfoData
 
 
 class UnitFavoriteAccessoryRequest(pydantic.BaseModel):
@@ -277,8 +273,7 @@ class UnitRemovableSkillSellRequest(pydantic.BaseModel):
     selling_list: list[UnitRemovableSkillSellData]
 
 
-class UnitRemovableSkillSellResponse(pydantic.BaseModel):
-    after_user_info: user.UserInfoData
+class UnitRemovableSkillSellResponse(user.UserDiffMixin):
     total: int
     reward_box_flag: bool
 
@@ -290,7 +285,7 @@ async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessory
     wearing_info: list[UnitAccessoryWearingInfo] = []
 
     async for acc in unit.get_accessories(context, current_user):
-        accessory_list.append(await get_accessory_response_info(context, acc))
+        accessory_list.append(await UnitAccessoryInfo.from_accessory(context, acc))
         if acc.equipping_unit_owning_user_id is not None:
             wearing_info.append(
                 UnitAccessoryWearingInfo(
@@ -338,12 +333,78 @@ async def unit_accessorytab(context: idol.SchoolIdolUserParams) -> UnitAccessory
     )
 
 
-@idol.register("unit", "createAccessory")
+@idol.register("unit", "createAccessory", batchable=False)
 async def unit_createaccessory(
     context: idol.SchoolIdolUserParams, request: UnitCreateAccessoryRequest
 ) -> UnitCreateAccessoryResponse:
-    util.stub("unit", "createAccessory", context.raw_request_data)
-    raise idol.error.by_code(idol.error.ERROR_CODE_LIB_ERROR)
+    current_user = await user.get_current(context)
+    before_user_info = await user.get_user_info(context, current_user)
+
+    pairs = request.unit_owning_user_ids
+    owning_ids = {owning_id for pair in pairs for owning_id in pair}
+    if not pairs or len(owning_ids) != 2 * len(pairs):
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    now = util.time()
+    total_cost = 0
+    consumed: list[main.Unit] = []
+    results: list[int] = []
+    for pair in pairs:
+        cards: list[unit_model.UnitInfoData] = []
+        for owning_id in pair:
+            card = await unit.get_unit(context, owning_id)
+            unit.validate_unit(current_user, card)
+
+            if not card.active:
+                raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_DISPOSE)
+            if card.favorite_flag:
+                raise idol.error.by_code(idol.error.ERROR_CODE_IGNORE_FAVORITE_FLAG)
+
+            info, stats = await unit.get_unit_data_full_info(context, card)
+            total_cost += stats.merge_cost
+            cards.append(info)
+            consumed.append(card)
+
+        accessory_id = await unit.draw_accessory(context, cards[0], cards[1], request.client_timestamp, now)
+        if accessory_id is None:
+            raise idol.error.by_code(idol.error.ERROR_CODE_ACCESSORY_LOTTERY_LIST_HAS_DIFFERENCE)
+
+        results.append(accessory_id)
+
+    if current_user.game_coin < total_cost:
+        raise idol.error.by_code(idol.error.ERROR_CODE_NOT_ENOUGH_GAME_COIN)
+
+    current_user.game_coin -= total_cost
+    stickers: dict[int, int] = {}
+    for card in consumed:
+        await unit.remove_unit(context, current_user, card)
+        if await exchange.should_give_sticker(context, card.unit_id):
+            point_id = await unit.get_exchange_point_id_by_unit_id(context, card.unit_id)
+            if point_id > 0:
+                stickers[point_id] = stickers.get(point_id, 0) + 1
+
+    exchange_points: list[exchange.ExchangePointInfo] = []
+    for point_id, amount in stickers.items():
+        await exchange.add_exchange_point(context, current_user, point_id, amount)
+        exchange_points.append(exchange.ExchangePointInfo(rarity=point_id, exchange_point=amount))
+
+    created: list[UnitCreatedAccessory | UnitAccessoryRewardBoxEntry] = []
+    for accessory_id in results:
+        granted = await unit.grant_accessories(context, current_user, accessory_id, 1)
+        if granted:
+            created.append(await UnitCreatedAccessory.from_accessory(context, granted[0]))
+        else:
+            gift = item_model.Item(add_type=const.ADD_TYPE.ACCESSORY, item_id=accessory_id)
+            await reward.add_item(context, current_user, gift, "アクセサリー作成", "Accessory creation")
+            created.append(UnitAccessoryRewardBoxEntry(accessory_id=accessory_id, reward_box_flag=True))
+
+    return UnitCreateAccessoryResponse(
+        created_accessory=created,
+        get_exchange_point_list=exchange_points,
+        unit_removable_skill=await unit.get_removable_skill_info_request(context, current_user),
+        before_user_info=before_user_info,
+        after_user_info=await user.get_user_info(context, current_user),
+    )
 
 
 @idol.register("unit", "wearAccessory", batchable=False)
@@ -414,7 +475,7 @@ async def unit_mergeaccessory(
     total_cost = 0
     total_gain = 0
 
-    before = await get_accessory_response_info(context, base)
+    before = await UnitAccessoryInfo.from_accessory(context, base)
     for owning_id in owning_ids:
         accessory = await unit.get_accessory(context, owning_id)
         if accessory is None or accessory.user_id != current_user.id:
@@ -446,7 +507,7 @@ async def unit_mergeaccessory(
     await context.db.main.flush()
     return UnitMergeAccessoryResponse(
         before=before,
-        after=await get_accessory_response_info(context, base),
+        after=await UnitAccessoryInfo.from_accessory(context, base),
         before_user_info=before_user_info,
         after_user_info=await user.get_user_info(context, current_user),
     )
@@ -1128,6 +1189,7 @@ async def unit_removableskillsell(
     context: idol.SchoolIdolUserParams, request: UnitRemovableSkillSellRequest
 ) -> UnitRemovableSkillSellResponse:
     current_user = await user.get_current(context)
+    before_user_info = await user.get_user_info(context, current_user)
     total = 0
 
     for info in request.selling_list:
@@ -1146,5 +1208,8 @@ async def unit_removableskillsell(
 
     success_add = bool(await advanced.add_item(context, current_user, item.game_coin(total)))
     return UnitRemovableSkillSellResponse(
-        after_user_info=await user.get_user_info(context, current_user), total=total, reward_box_flag=not success_add
+        total=total,
+        reward_box_flag=not success_add,
+        before_user_info=before_user_info,
+        after_user_info=await user.get_user_info(context, current_user),
     )
