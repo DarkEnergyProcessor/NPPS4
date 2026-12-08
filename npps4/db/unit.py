@@ -643,6 +643,24 @@ class ExtraLeaderSkill(common.GameDBBase):
     effect_value: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
 
 
+class LevelLimit(common.GameDBBase):
+    """```sql
+    CREATE TABLE `unit_level_limit_m` (
+        `unit_level_limit_id` INTEGER NOT NULL,
+        `unit_level_limit_group_id` INTEGER NOT NULL,
+        `enhanced_max_level` INTEGER NOT NULL,
+        `weight` INTEGER NOT NULL,
+        PRIMARY KEY (`unit_level_limit_id`)
+    );
+    ```"""
+
+    __tablename__ = "unit_level_limit_m"
+    unit_level_limit_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(primary_key=True)
+    unit_level_limit_group_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    enhanced_max_level: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    weight: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+
+
 class LevelLimitPattern(common.GameDBBase):
     """```sql
     CREATE TABLE `unit_level_limit_pattern_m` (

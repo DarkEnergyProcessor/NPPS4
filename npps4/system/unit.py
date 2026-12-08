@@ -9,6 +9,7 @@ import sqlalchemy
 from . import album
 from . import common
 from . import exchange
+from . import item
 from . import item_model
 from . import reward
 from . import unit_model
@@ -18,6 +19,7 @@ from .. import idol
 from .. import idoltype
 from .. import util
 from ..db import game_mater
+from ..db import item as item_db
 from ..db import main
 from ..db import unit
 
@@ -1105,6 +1107,49 @@ async def get_max_exp(
     target_level = unit_rarity.after_level_max if idolized else unit_rarity.before_level_max
     levelup_pattern = await get_unit_level_up_pattern(context, unit_info.unit_level_up_pattern_id)
     return levelup_pattern[target_level - 2].next_exp
+
+
+async def raise_unit_level_cap(
+    context: idol.BasicSchoolIdolContext, user: main.User, unit_owning_user_id: int, item_id: int, count: int
+):
+    if count <= 0:
+        raise ValueError("jewel count must be positive")
+
+    jewel = await context.db.item.get(item_db.UnitEnhanceItem, item_id)
+    if jewel is None or jewel.enhance_type != 1 or jewel.enhance_amount <= 0:
+        raise ValueError("invalid level cap jewel")
+
+    unit_data = await context.db.main.get(main.Unit, unit_owning_user_id)
+    if unit_data is None or unit_data.user_id != user.id or not unit_data.active:
+        raise ValueError("active unit not owned by user")
+
+    unit_info = await get_unit_info(context, unit_data.unit_id)
+    if unit_info is None:
+        raise ValueError("unit info not found")
+    if (jewel.unit_id is not None and jewel.unit_id != unit_info.unit_id) or (
+        jewel.rarity is not None and jewel.rarity != unit_info.rarity
+    ):
+        raise ValueError("jewel does not apply to this unit")
+
+    level_limit = await context.db.unit.get(unit.LevelLimit, unit_data.level_limit_id)
+    if unit_data.level_limit_id < 1 or level_limit is None:
+        raise ValueError("unit has no level limit pattern")
+
+    new_max_level = unit_data.max_level + count * jewel.enhance_amount
+    if new_max_level > level_limit.enhanced_max_level:
+        raise ValueError("new level cap exceeds the unit's limit")
+
+    stats = await get_unit_stats_from_unit_data(context, UnitStatsCalculationID.from_unit_data(unit_data))
+    if stats.level < 100:
+        raise ValueError("unit must be at least level 100")
+
+    balance = await item.get_item_data(context, user, item_id)
+    if balance is None or balance.amount < count:
+        raise ValueError("not enough level cap jewels")
+
+    balance.amount -= count
+    unit_data.max_level = new_max_level
+    return unit_data
 
 
 async def get_unit_skill_level_data(context: idol.BasicSchoolIdolContext, /, unit_skill_id: int, level: int):

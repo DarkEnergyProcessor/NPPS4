@@ -5,7 +5,9 @@ import pydantic
 from .. import const
 from .. import idol
 from .. import util
+from ..db import item as item_db
 from ..db import main
+from ..db import unit as unit_db
 from ..system import achievement
 from ..system import advanced
 from ..system import album
@@ -147,6 +149,16 @@ class UnitDeckInfo(pydantic.BaseModel):
 class UnitAllInfoResponse(pydantic.BaseModel):
     active: list[unit_model.UnitInfoData]
     waiting: list[unit_model.UnitInfoData]
+
+
+class UnitMaxLevelUpRequest(pydantic.BaseModel):
+    unit_owning_user_id: int
+    item_id: int
+    count: int
+
+
+class UnitMaxLevelUpResponse(pydantic.BaseModel):
+    after: unit_model.UnitInfoData
 
 
 class UnitSetDisplayRankRequest(pydantic.BaseModel):
@@ -626,6 +638,52 @@ async def unit_unitall(context: idol.SchoolIdolUserParams) -> UnitAllInfoRespons
         unit_result[unit_data.active].append(unit_serialized_data)
 
     return UnitAllInfoResponse(active=unit_result[True], waiting=unit_result[False])
+
+
+@idol.register("unit", "maxLevelUp", batchable=False)
+async def unit_maxlevelup(context: idol.SchoolIdolUserParams, request: UnitMaxLevelUpRequest) -> UnitMaxLevelUpResponse:
+    current_user = await user.get_current(context)
+    if request.count <= 0:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    jewel = await context.db.item.get(item_db.UnitEnhanceItem, request.item_id)
+    if jewel is None or jewel.enhance_type != 1 or jewel.enhance_amount <= 0:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    unit_data = await unit.get_unit(context, request.unit_owning_user_id)
+    unit.validate_unit(current_user, unit_data)
+    if not unit_data.active:
+        raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
+
+    unit_info = await unit.get_unit_info(context, unit_data.unit_id)
+    if unit_info is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
+    if (jewel.unit_id is not None and jewel.unit_id != unit_info.unit_id) or (
+        jewel.rarity is not None and jewel.rarity != unit_info.rarity
+    ):
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    level_limit = await context.db.unit.get(unit_db.LevelLimit, unit_data.level_limit_id)
+    if unit_data.level_limit_id < 1 or level_limit is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    new_max_level = unit_data.max_level + request.count * jewel.enhance_amount
+    if new_max_level > level_limit.enhanced_max_level:
+        raise idol.error.by_code(idol.error.ERROR_CODE_LIMIT_OVER)
+
+    stats = await unit.get_unit_stats_from_unit_data(context, unit.UnitStatsCalculationID.from_unit_data(unit_data))
+    if stats.level < 100:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    balance = await item.get_item_data(context, current_user, request.item_id)
+    if balance is None or balance.amount < request.count:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    unit_data = await unit.raise_unit_level_cap(
+        context, current_user, request.unit_owning_user_id, request.item_id, request.count
+    )
+    after, _ = await unit.get_unit_data_full_info(context, unit_data)
+    return UnitMaxLevelUpResponse(after=after)
 
 
 @idol.register("unit", "setDisplayRank")
