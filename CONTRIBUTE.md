@@ -4,11 +4,19 @@ Contribute
 Code Style
 -----
 
+### General
+
 Python code must be formated using [`black`](https://github.com/psf/black) with maximum line length of 120 characters
 (`-l 120`). All Python files submitted for PR MUST be formatted with `black` formatter. It's STRONGLY RECOMMENDED to
 configure your text editor/IDE of your choice to reformat the Python code when saving using `black`.
 
-There are certain rules for `import` rules, which are:
+Type-safety is a priority. In particular:
+* Function parameter must be annotated.
+* Return type annotation doesn't need to be annotated if it can be inferred.
+  * Exception to this is endpoint registration. It must have return type annotation.
+* Avoid doing `OtherModel(**SomeModel.model_dump())`. This is not type-safe. Type the fields manually!
+
+### Import Rules
 
 1. The order of imports are: Python standard library (`typing` has specialized rules, see (7)), 3rd-party libraries,
 current project relative import, and `typing` classes. Separated by empty lines.
@@ -42,7 +50,7 @@ type.
 9. Type-annotate variables when your IDE or text editor cannot infer them correctly. Example on this one is having
 variable that may contain list of integers (`list[int]`) but initialized as empty list (`[]`) to be populated later.
 
-# Examples `import`
+#### Examples `import`
 
 This is an example of well-formed imports.
 
