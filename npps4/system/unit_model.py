@@ -59,6 +59,8 @@ class UnitInfoData(UnitInfoBase):
 
 class UnitExtraData(item_model.ItemExtraData):
     level: int | None = None
+    max_level: int | None = None
+    level_limit_id: int | None = None
     exp: int = 0
     rank: int = 1
     love: int = 0

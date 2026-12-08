@@ -660,7 +660,7 @@ class LevelLimitPattern(common.GameDBBase):
     )
     ```"""
 
-    __tablename__ = "unit_level_limit_m"
+    __tablename__ = "unit_level_limit_pattern_m"
     unit_level_limit_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(primary_key=True)
     unit_level: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(primary_key=True)
     next_exp: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()

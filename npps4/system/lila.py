@@ -9,6 +9,7 @@ import sqlalchemy
 
 from . import achievement
 from . import advanced
+from . import album
 from . import award
 from . import background
 from . import exchange
@@ -79,6 +80,24 @@ class DeckData(pydantic.BaseModel):
     units: list[int]  # Note: Based on 1-based index of serialized UnitData, 0 means not set
 
 
+class AccessoryData(pydantic.BaseModel):
+    accessory_id: int
+    exp: int
+    rank_up_count: int
+    favorite_flag: bool
+    equipping_unit_owning_user_id: int | None  # 1-based index in AccountData.unit
+
+
+class AlbumData(pydantic.BaseModel):
+    unit_id: int
+    rank_max_flag: bool
+    love_max_flag: bool
+    rank_level_max_flag: bool
+    highest_love_per_unit: int
+    favorite_point: int
+    sign_flag: bool
+
+
 class AchievementData(pydantic.BaseModel):
     achievement_id: int
     count: int
@@ -133,24 +152,13 @@ class AccountData(pydantic.BaseModel):
     reinforce_items: list[CommonItemData]  # id = item_id
     recovery_items: list[CommonItemData]
     exchange: list[CommonItemData]  # id = exchange_point_id
+    accessory: list[AccessoryData] = pydantic.Field(default_factory=list)
+    album: list[AlbumData] = pydantic.Field(default_factory=list)
 
 
 class BadSignature(RuntimeError):
     def __init__(self):
         super().__init__("account data bad signature")
-
-
-def _already_expired(pbox: main.Incentive, time: int, /):
-    if (
-        pbox.add_type == const.ADD_TYPE.UNIT
-        and pbox.unit_rarity is not None
-        and pbox.unit_rarity <= 2
-        and pbox.expire_date is None
-    ):
-        return time > (pbox.insert_date + const.COMMON_UNIT_EXPIRY)
-    if pbox.expire_date == 0:
-        return False
-    return time > pbox.expire_date
 
 
 async def export_user(
@@ -233,6 +241,24 @@ async def export_user(
     if target.center_unit_owning_user_id > 0:
         user_data.center_unit_owning_user_id = unit_owning_user_id_lookup[target.center_unit_owning_user_id]
 
+    # Include accessory upgrade materials, which the accessory list endpoint filters out.
+    accessory_query = sqlalchemy.select(main.Accessory).where(main.Accessory.user_id == target.id)
+    accessory_list = [
+        AccessoryData(
+            accessory_id=accessory.accessory_id,
+            exp=accessory.exp,
+            rank_up_count=accessory.rank_up_count,
+            favorite_flag=accessory.favorite_flag,
+            equipping_unit_owning_user_id=(
+                None
+                if accessory.equipping_unit_owning_user_id is None
+                else unit_owning_user_id_lookup[accessory.equipping_unit_owning_user_id]
+            ),
+        )
+        for accessory in (await context.db.main.execute(accessory_query)).scalars()
+    ]
+    album_list = [AlbumData.model_validate(entry, from_attributes=True) for entry in await album.all(context, target)]
+
     # Supporter unit
     supp_unit_list: list[CommonItemData] = [
         CommonItemData(id=info[0], amount=info[1]) for info in await unit.get_all_supporter_unit(context, target)
@@ -278,7 +304,6 @@ async def export_user(
     login_bonus_list = [f"{lb[2]:04}{lb[1]:02}{lb[0]:02}" for lb in await lbonus.all_login_bonus(context, target)]
 
     # Present box
-    time = util.time()
     present_box = await reward.get_presentbox_simple(context, target)
     present_box_list = [
         PresentBoxData(
@@ -291,7 +316,6 @@ async def export_user(
             extra_data=None if pbox.extra_data is None else json.loads(pbox.extra_data),
         )
         for pbox in present_box
-        if _already_expired(pbox, time)
     ]
 
     # Scenario
@@ -360,6 +384,8 @@ async def export_user(
         reinforce_items=reinforce_item_list,
         recovery_items=recovery_item_list,
         exchange=exchange_points,
+        accessory=accessory_list,
+        album=album_list,
     )
 
     return export_account_data(account_data, secret_key)
@@ -450,6 +476,8 @@ async def import_user(context: idol.BasicSchoolIdolContext, serialized_data: Acc
             bool(unit_sdata.flags & 1),
             unit_model.UnitExtraData(
                 exp=unit_sdata.exp,
+                max_level=unit_sdata.max_level,
+                level_limit_id=unit_sdata.level_limit_id,
                 rank=(unit_sdata.flags >> 3) & 3,
                 love=unit_sdata.love,
                 skill_exp=unit_sdata.skill_exp,
@@ -475,6 +503,38 @@ async def import_user(context: idol.BasicSchoolIdolContext, serialized_data: Acc
     for unit_id, amount in map(CommonItemData.tuple, filter(CommonItemData.has_quantity, serialized_data.supp_unit)):
         await unit.add_supporter_unit(context, target, unit_id, amount)
 
+    # Accessories refer to the newly imported unit IDs.
+    for accessory in serialized_data.accessory:
+        wearer_index = accessory.equipping_unit_owning_user_id
+        context.db.main.add(
+            main.Accessory(
+                user_id=target.id,
+                accessory_id=accessory.accessory_id,
+                exp=accessory.exp,
+                rank_up_count=accessory.rank_up_count,
+                favorite_flag=accessory.favorite_flag,
+                equipping_unit_owning_user_id=(
+                    None if wearer_index is None else reverse_unit_owning_user_id_lookup[wearer_index]
+                ),
+            )
+        )
+
+    # Restore saved history over the entries created while importing units.
+    if serialized_data.album:
+        album_entries = {entry.unit_id: entry for entry in await album.all(context, target)}
+        for saved_entry in serialized_data.album:
+            entry = album_entries.get(saved_entry.unit_id)
+            if entry is None:
+                entry = main.Album(user_id=target.id, unit_id=saved_entry.unit_id)
+                context.db.main.add(entry)
+                album_entries[entry.unit_id] = entry
+            entry.rank_max_flag = saved_entry.rank_max_flag
+            entry.love_max_flag = saved_entry.love_max_flag
+            entry.rank_level_max_flag = saved_entry.rank_level_max_flag
+            entry.highest_love_per_unit = saved_entry.highest_love_per_unit
+            entry.favorite_point = saved_entry.favorite_point
+            entry.sign_flag = saved_entry.sign_flag
+
     # Deck
     for deck_sdata in serialized_data.deck:
         assert len(deck_sdata.units) == 9
@@ -491,7 +551,7 @@ async def import_user(context: idol.BasicSchoolIdolContext, serialized_data: Acc
     # Present Box
     time = util.time()
     for pbox in serialized_data.present_box:
-        if pbox.expire != 0 and pbox.expire >= time:
+        if pbox.expire == 0 or pbox.expire >= time:
             deserialized_item = await advanced.deserialize_item_data(context, pbox)
             await reward.add_item(context, target, deserialized_item, pbox.message_jp, pbox.message_en, pbox.expire)
 

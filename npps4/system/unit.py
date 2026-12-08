@@ -287,7 +287,11 @@ async def get_unit_level_up_pattern(context: idol.BasicSchoolIdolContext, unit_l
 
 @common.context_cacheable("unit_level_limit_pattern")
 async def get_unit_level_limit_pattern(context: idol.BasicSchoolIdolContext, level_limit_id: int, /):
-    q = sqlalchemy.select(unit.LevelLimitPattern).where(unit.LevelLimitPattern.unit_level_limit_id == level_limit_id)
+    q = (
+        sqlalchemy.select(unit.LevelLimitPattern)
+        .where(unit.LevelLimitPattern.unit_level_limit_id == level_limit_id)
+        .order_by(unit.LevelLimitPattern.unit_level)
+    )
     result = await context.db.unit.execute(q)
     return list(result.scalars())
 
@@ -721,7 +725,6 @@ async def get_unit_data_full_info(context: idol.BasicSchoolIdolContext, unit_dat
         skill_level = 1
 
     idolized = unit_data.rank == unit_info.rank_max
-    max_level = unit_rarity.after_level_max if idolized else unit_rarity.before_level_max
     max_love = unit_rarity.after_love_max if idolized else unit_rarity.before_love_max
     real_max_exp = 0 if stats.level == unit_rarity.before_level_max and not idolized else stats.next_exp
     removable_skill_max = unit_data.unit_removable_skill_capacity == unit_info.max_removable_skill_capacity
@@ -734,7 +737,7 @@ async def get_unit_data_full_info(context: idol.BasicSchoolIdolContext, unit_dat
             exp=unit_data.exp,
             next_exp=real_max_exp,
             level=stats.level,
-            max_level=max_level,
+            max_level=unit_data.max_level,
             level_limit_id=unit_data.level_limit_id,
             rank=unit_data.rank,
             max_rank=unit_info.rank_max,
@@ -1094,17 +1097,14 @@ async def get_max_exp(
         unit_rarity = await get_unit_rarity(context, unit_info.rarity)
         assert unit_rarity is not None
 
-    idolized = unit_data.rank >= unit_info.rank_max
-    use_user_rank = unit_data.max_level > unit_rarity.after_love_max and unit_data.level_limit_id > 0
-    normal_target_level = unit_rarity.after_level_max if idolized else unit_rarity.before_level_max
-    target_level = min(unit_data.max_level, 500) if use_user_rank else normal_target_level
-
-    if use_user_rank:
+    if unit_data.max_level > unit_rarity.after_level_max and unit_data.level_limit_id > 0:
         levelup_pattern = await get_unit_level_limit_pattern(context, unit_data.level_limit_id)
-        return levelup_pattern[target_level - 100].next_exp
-    else:
-        levelup_pattern = await get_unit_level_up_pattern(context, unit_info.unit_level_up_pattern_id)
-        return levelup_pattern[target_level - 2].next_exp
+        return get_exp_for_target_level(unit_info, levelup_pattern, unit_data.max_level)
+
+    idolized = unit_data.rank >= unit_info.rank_max
+    target_level = unit_rarity.after_level_max if idolized else unit_rarity.before_level_max
+    levelup_pattern = await get_unit_level_up_pattern(context, unit_info.unit_level_up_pattern_id)
+    return levelup_pattern[target_level - 2].next_exp
 
 
 async def get_unit_skill_level_data(context: idol.BasicSchoolIdolContext, /, unit_skill_id: int, level: int):
@@ -1149,14 +1149,27 @@ async def create_unit_item(
     if rarity_data is None:
         raise RuntimeError("unit_rarity is none")
 
-    max_level = (
-        rarity_data.after_level_max if unit_info.rank_min == unit_info.rank_max else rarity_data.before_level_max
-    )
     # FIXME: Determine if it's promo card and set to 2 in that case
     level_limit_id = int(unit_info.rarity == 4)
     rank = util.clamp(extra_data.rank, unit_info.rank_min, unit_info.rank_max)
     idolized = rank == unit_info.rank_max
     max_level = rarity_data.after_level_max if idolized else rarity_data.before_level_max
+    if (
+        idolized
+        and extra_data.max_level is not None
+        and extra_data.max_level >= max_level
+        and extra_data.level_limit_id is not None
+        and extra_data.level_limit_id > 0
+    ):
+        limit_pattern = await get_unit_level_limit_pattern(context, extra_data.level_limit_id)
+        if (
+            limit_pattern
+            and limit_pattern[0].unit_level <= max_level
+            and any(row.unit_level == extra_data.max_level for row in limit_pattern)
+        ):
+            max_level = extra_data.max_level
+            level_limit_id = extra_data.level_limit_id
+
     max_love = rarity_data.after_love_max if idolized else rarity_data.before_love_max
     love = util.clamp(extra_data.love, 0, max_love)
     removable_skill_capacity = util.clamp(
