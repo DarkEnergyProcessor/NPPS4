@@ -61,6 +61,7 @@ class User(common.Base, kw_only=True):
     limited_effort_event_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=0)
     current_live_effort_point: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=0)
     current_limited_effort_point: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=0)
+    costume_status: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=True)
 
     def set_passwd(self, passwd: str):
         salt = util.randbytes(SALT_SIZE)
@@ -129,6 +130,16 @@ class TOSAgree(common.Base, kw_only=True):
     __table_args__ = (sqlalchemy.UniqueConstraint(user_id, tos_id),)
 
 
+class Costume(common.Base, kw_only=True):
+    id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
+    user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, sqlalchemy.ForeignKey(User.id))
+    unit_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(index=True)
+    is_rank_max: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column()
+    is_signed: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column()
+
+    __table_args__ = (sqlalchemy.UniqueConstraint(user_id, unit_id, is_rank_max, is_signed),)
+
+
 class Unit(common.Base, kw_only=True):
     id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
     user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
@@ -139,6 +150,9 @@ class Unit(common.Base, kw_only=True):
     favorite_flag: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
     is_signed: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
     insert_date: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default_factory=util.time)
+    costume_id: sqlalchemy.orm.Mapped[int | None] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(Costume.id), default=None
+    )
 
     exp: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default=0)
     skill_exp: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default=0)
@@ -148,6 +162,8 @@ class Unit(common.Base, kw_only=True):
     display_rank: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()  # Same as rank
     level_limit_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=0)
     unit_removable_skill_capacity: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+
+    __table_args__ = (sqlalchemy.UniqueConstraint(costume_id),)
 
 
 class UnitDeck(common.Base, kw_only=True):
