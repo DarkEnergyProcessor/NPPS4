@@ -1,3 +1,4 @@
+from .stickers import accessory
 from .stickers import award
 from .stickers import background
 from .stickers import updown
@@ -38,4 +39,5 @@ sticker_shop: list[schema.StickerShop] = [
         name_en="Small Happiness",
         costs=[schema.ExchangeCost(rarity=6, cost=5)],
     ),
+    *accessory.sticker,
 ]
