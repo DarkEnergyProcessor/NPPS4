@@ -14,7 +14,35 @@ Type-safety is a priority. In particular:
 * Function parameter must be annotated.
 * Return type annotation doesn't need to be annotated if it can be inferred.
   * Exception to this is endpoint registration. It must have return type annotation.
-* Avoid doing `OtherModel(**SomeModel.model_dump())`. This is not type-safe. Type the fields manually!
+* when transferring datas from one type to another, type the fields manually! Avoid doing
+  `OtherModel(**SomeModel.model_dump())` or the similar, they're not type-safe!
+
+Add proper empty lines for readability. Type-safety and readability is not mutually exclusive.
+
+When writing new endpoints (writing code in `npps4/game`):
+* Keep exception handling minimal, none is best.
+  * Exception can come from anywhere and it's better to not handle extreme cases rather trying to catch-all.
+* Raise `idol.error.by_code` for failed checks, as appropriate. This allows the client to handle it appropriately.
+  * Yes, it's ok to duplicate checks across `npps4/game` and `npps4/system`. `npps4/game` checks serves a different
+    purpose.
+* Do not import `sqlalchemy` there. It's `npps4/system` responsibility to do actual queries.
+  * However, flushing is still allowed in the endpoint since it doesn't import the SQLAlchemy.
+
+When writing new interfacing functions (writing code in `npps4/system`):
+* Treat this as potentially be used as API by user.
+  * This means simpler parameter and return type is better.
+  * Add necessary checks and throwing exception as well.
+    * But avoid throwing `idol.error.by_code` in here.
+  * Yes, it's ok to duplicate checks across `npps4/game` and `npps4/system`.
+* Perform SQLAlchemy queries here.
+* Avoid using `with_for_update` and its similar.
+  * Most of the time client operates on its own user ID.
+  * There's no way to "release" the `with_for_update` lock, potentially locking it for extended periods of time.
+* Handling the SQLAlchemy exception is discouraged.
+  * There are many factors where SQLAlchemy can throw exceptions.
+  * Sometimes even if it's catched, it's unknown how to proceed.
+  * It's ok to not handle them, preferred.
+  * Do not rely on SQLAlchemy integrity error for checking certain things. Have code to check them than rely on it.
 
 ### Import Rules
 
