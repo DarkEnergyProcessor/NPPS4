@@ -14,7 +14,9 @@ def _get_next_exp_base(rank: int) -> int:
         # Rank < 34 is exactly this formula
         return round(_get_next_exp_base(rank - 1) + 34.45 * rank / 33)
     else:
-        return round(34.45 * rank - 551)
+        # Disclaimer: ChatGPT found this better formula.
+        # https://chatgpt.com/share/6b18eda4-b360-83ec-86bd-9377c239a545
+        return (8613 * (rank - 16) + 125) // 250
 
 
 def get_next_exp(rank: int):
