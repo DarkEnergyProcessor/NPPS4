@@ -8,6 +8,7 @@ import runpy
 
 import sqlalchemy
 
+import npps4.config.config
 import npps4.db.achievement
 import npps4.db.effort
 import npps4.db.exchange
@@ -48,12 +49,16 @@ def load_fixes_script():
         if not info.is_file():
             continue
 
-        _, ext = os.path.splitext(info.name)
+        stem, ext = os.path.splitext(info.name)
         ext = ext.lower()
         if ext != ".py" and ext != ".pyc":
             continue
 
-        module = runpy.run_path(info.path)
+        if __package__ and npps4.config.config.IS_CHAQUOPY:
+            # Chaquopy's asset finder treats script paths as import locations.
+            module = runpy.run_module(f"{__package__}.migrations.{stem}")
+        else:
+            module = runpy.run_path(info.path)
         for key in FixesModule.__required_keys__:
             if key not in module:
                 raise KeyError(f"File '{info.path}' has missing key '{key}'")
