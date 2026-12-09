@@ -117,6 +117,7 @@ async def profile_profileinfo(context: idol.SchoolIdolUserParams, request: Profi
     unit_count = await unit.count_units(context, target_user, True)
     museum_data = await museum.get_museum_info_data(context, target_user)
 
+    show_costume = target_user.costume_status or target_user.id == (await user.get_current(context)).id
     return ProfileInfoResponse(
         user_info=ProfileUserInfo(
             user_id=request.user_id,
@@ -129,8 +130,12 @@ async def profile_profileinfo(context: idol.SchoolIdolUserParams, request: Profi
             invite_code=target_user.invite_code,
             introduction=target_user.bio,
         ),
-        center_unit_info=await profile.to_profile_unit_info(context, center_unit, museum_data.parameter),
-        navi_unit_info=await profile.to_profile_unit_info(context, partner_unit, museum_data.parameter),
+        center_unit_info=await profile.to_profile_unit_info(
+            context, center_unit, museum_data.parameter, show_costume=show_costume
+        ),
+        navi_unit_info=await profile.to_profile_unit_info(
+            context, partner_unit, museum_data.parameter, show_costume=show_costume
+        ),
         is_alliance=False,  # TODO
         friend_status=0,
         setting_award_id=target_user.active_award,

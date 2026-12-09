@@ -775,6 +775,7 @@ async def unit_wait(context: idol.SchoolIdolUserParams, request: UnitWaitOrActiv
 
             await unit.detach_from_all_deck(context, current_user, unit_data)
             # Move to waiting room
+            unit_data.costume_id = None
             unit_data.active = False
 
     user_sis_info = await unit.get_removable_skill_info_request(context, current_user)

@@ -40,7 +40,7 @@ class AddResult:
         return self.success
 
 
-class PartyCenterUnitInfo(pydantic.BaseModel):
+class PartyCenterUnitInfo(unit_model.CostumeMixin):
     unit_owning_user_id: int
     unit_id: int
     exp: int
@@ -249,6 +249,7 @@ async def get_user_guest_party_info(context: idol.BasicSchoolIdolContext, user: 
         is_level_max=unit_full_data.is_level_max,
         is_rank_max=unit_full_data.is_rank_max,
         is_signed=unit_data.is_signed,
+        costume=unit_full_data.costume if user.costume_status else None,
         is_skill_level_max=unit_full_data.is_skill_level_max,
         setting_award_id=user.active_award,
     )
@@ -502,6 +503,7 @@ class TeamStatCalculator:
                     love=unit_data.love,
                     rank=unit_data.rank,
                     display_rank=unit_data.display_rank,
+                    costume=unit_full_data.costume,
                     smile=stat.smile,
                     cute=stat.cute,
                     cool=stat.cool,

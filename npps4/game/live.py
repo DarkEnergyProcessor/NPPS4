@@ -267,7 +267,7 @@ class LiveRewardUnitList(pydantic.BaseModel):
     live_combo: list[pydantic.SerializeAsAny[common.AnyItem]] = pydantic.Field(default_factory=list)
 
 
-class LiveRewardResponseUnitList(pydantic.BaseModel):
+class LiveRewardResponseUnitList(unit_model.CostumeMixin):
     unit_owning_user_id: int
     unit_id: int
     position: int
@@ -300,6 +300,7 @@ class LiveRewardResponseUnitList(pydantic.BaseModel):
             is_love_max=unit_data_full.is_love_max,
             is_level_max=unit_data_full.is_level_max,
             is_signed=unit_data_full.is_signed,
+            costume=unit_data_full.costume,
         )
 
 

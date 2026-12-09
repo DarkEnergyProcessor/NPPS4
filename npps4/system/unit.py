@@ -8,6 +8,7 @@ import sqlalchemy
 
 from . import album
 from . import common
+from . import costume
 from . import exchange
 from . import item
 from . import item_model
@@ -200,6 +201,11 @@ async def get_supporter_unit(context: idol.BasicSchoolIdolContext, user: main.Us
 async def add_supporter_unit(context: idol.BasicSchoolIdolContext, user: main.User, unit_id: int, quantity: int = 1):
     if quantity < 1:
         raise ValueError("invalid amount")
+
+    info = await get_unit_info(context, unit_id)
+    if info is not None and info.disable_rank_up == const.UNIT_CATEGORY.COSTUME:
+        await costume.unlock(context, user, unit_model.CostumeInfo(unit_id=unit_id, is_rank_max=True, is_signed=False))
+        return True
 
     unitsupp = await get_supporter_unit(context, user, unit_id, True)
 
@@ -699,6 +705,34 @@ async def get_unit_stats_from_unit_data(context: idol.BasicSchoolIdolContext, ca
     return stats
 
 
+async def register_costume(context: idol.BasicSchoolIdolContext, owner: main.User, card: main.Unit):
+    info = await get_unit_info(context, card.unit_id)
+    if (
+        card.user_id != owner.id
+        or not card.active
+        or info is None
+        or info.disable_rank_up
+        or card.rank != info.rank_max
+    ):
+        return None
+
+    rarity = await get_unit_rarity(context, info.rarity)
+    if rarity is None:
+        raise ValueError("missing unit rarity")
+
+    stats = await get_unit_stats_from_unit_data(context, UnitStatsCalculationID.from_unit_data(card))
+    if stats.level < rarity.costume_level_limit:
+        return None
+
+    variants = [unit_model.CostumeInfo(unit_id=card.unit_id, is_rank_max=True, is_signed=False)]
+    if info.normal_card_id != info.rank_max_card_id:
+        variants.append(unit_model.CostumeInfo(unit_id=card.unit_id, is_rank_max=False, is_signed=False))
+    if card.is_signed and await has_signed_variant(context, card.unit_id):
+        variants.append(unit_model.CostumeInfo(unit_id=card.unit_id, is_rank_max=True, is_signed=True))
+
+    return [variant for variant in variants if await costume.unlock(context, owner, variant)]
+
+
 async def get_unit_data_full_info(context: idol.BasicSchoolIdolContext, unit_data: main.Unit):
     unit_info = await get_unit_info(context, unit_data.unit_id)
     if unit_info is None:
@@ -751,6 +785,7 @@ async def get_unit_data_full_info(context: idol.BasicSchoolIdolContext, unit_dat
             unit_removable_skill_capacity=unit_data.unit_removable_skill_capacity,
             favorite_flag=unit_data.favorite_flag,
             display_rank=unit_data.display_rank,
+            costume=await costume.get_equipped(context, unit_data),
             is_rank_max=idolized,
             is_love_max=unit_data.love >= unit_rarity.after_love_max,
             is_level_max=stats.level >= unit_rarity.after_level_max,
@@ -976,6 +1011,9 @@ async def quick_create_by_unit_add(
     if await is_support_member(context, unit_id):
         unit_info = await get_unit_info(context, unit_id)
         assert unit_info is not None
+        if unit_info.disable_rank_up == const.UNIT_CATEGORY.COSTUME:
+            return QuickAddResult(unit_id, await create_unit_item(context, unit_id))
+
         return QuickAddResult(
             unit_id,
             unit_model.UnitSupportItem(
@@ -1019,6 +1057,8 @@ async def process_quick_add(
 ):
     if current_unit_count is None:
         current_unit_count = await count_units(context, user, True)
+        if isinstance(quick_add_result.as_item_reward, unit_model.CostumeItem):
+            await add_supporter_unit(context, user, quick_add_result.unit_id)
     else:
         # Add directly
         if quick_add_result.unit_data:
@@ -1181,6 +1221,10 @@ async def create_unit_item(
     if unit_info is None:
         raise ValueError("invalid unit_id")
 
+    if unit_info.disable_rank_up == const.UNIT_CATEGORY.COSTUME:
+        return unit_model.CostumeItem(
+            item_id=unit_id, unit_rarity_id=unit_info.rarity, attribute=unit_info.attribute_id, amount=amount
+        )
     if unit_info.disable_rank_up > 0:
         return unit_model.UnitSupportItem(
             item_id=unit_id, unit_rarity_id=unit_info.rarity, attribute=unit_info.attribute_id, amount=amount
@@ -1335,6 +1379,7 @@ async def unit_info_data_to_unit_item(context: idol.BasicSchoolIdolContext, unit
         is_love_max=unit_info_data.is_love_max,
         is_level_max=unit_info_data.is_level_max,
         is_signed=unit_info_data.is_signed,
+        costume=unit_info_data.costume,
         is_skill_level_max=unit_info_data.is_skill_level_max,
         is_removable_skill_capacity_max=unit_info_data.is_removable_skill_capacity_max,
         insert_date=unit_info_data.insert_date,

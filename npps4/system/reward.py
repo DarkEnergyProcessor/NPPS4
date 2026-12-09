@@ -242,7 +242,11 @@ async def sell_presentbox_units(context: idol.BasicSchoolIdolContext, user: main
             continue
 
         unit_info = await unit.get_unit_info(context, incentive.item_id)
-        if unit_info is None or unit_info.rarity not in rarity_ids:
+        if (
+            unit_info is None
+            or unit_info.rarity not in rarity_ids
+            or unit_info.disable_rank_up == const.UNIT_CATEGORY.COSTUME
+        ):
             continue
 
         unit_item = await resolve_incentive(context, user, incentive)

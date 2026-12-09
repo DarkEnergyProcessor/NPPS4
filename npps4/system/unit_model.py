@@ -21,7 +21,23 @@ class UnitSupportItem(item_model.Item):
         return self.item_id
 
 
-class UnitInfoBase(pydantic.BaseModel):
+class CostumeInfo(pydantic.BaseModel):
+    unit_id: int
+    is_rank_max: bool
+    is_signed: bool
+
+
+class CostumeMixin(pydantic.BaseModel):
+    costume: CostumeInfo | None = pydantic.Field(default=None, exclude_if=lambda value: value is None)
+
+
+class CostumeItem(UnitSupportItem):
+    is_support_member: bool = False
+    is_rank_max: bool = True
+    is_signed: bool = False
+
+
+class UnitInfoBase(CostumeMixin):
     unit_owning_user_id: int
     unit_rarity_id: int | None = None
     exp: int
@@ -96,7 +112,7 @@ class UnitItem(UnitSupportItem, UnitInfoBase):
         )
 
 
-type AnyUnitItem = UnitItem | UnitSupportItem
+type AnyUnitItem = UnitItem | CostumeItem | UnitSupportItem
 
 
 class OwningRemovableSkillInfo(pydantic.BaseModel):

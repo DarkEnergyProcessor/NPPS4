@@ -252,7 +252,7 @@ async def login_topinfoonce(context: idol.SchoolIdolUserParams) -> TopInfoOnceRe
             birthday=True,
         ),
         open_arena=True,
-        costume_status=True,
+        costume_status=current_user.costume_status,
         open_accessory=True,
         arena_si_skill_unique_check=True,
         open_v98=True,

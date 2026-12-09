@@ -1,13 +1,12 @@
-import pydantic
-
 from . import museum
 from . import unit
+from . import unit_model
 from .. import idol
 from .. import util
 from ..db import main
 
 
-class ProfileUnitInfo(pydantic.BaseModel):
+class ProfileUnitInfo(unit_model.CostumeMixin):
     unit_owning_user_id: int
     unit_id: int
     exp: int
@@ -40,7 +39,11 @@ class ProfileUnitInfo(pydantic.BaseModel):
 
 
 async def to_profile_unit_info(
-    context: idol.BasicSchoolIdolContext, unit_data: main.Unit, museum_param: museum.MuseumParameterData
+    context: idol.BasicSchoolIdolContext,
+    unit_data: main.Unit,
+    museum_param: museum.MuseumParameterData,
+    *,
+    show_costume: bool = True,
 ):
     unit_info = await unit.get_unit_info(context, unit_data.unit_id)
     if unit_info is None:
@@ -81,6 +84,7 @@ async def to_profile_unit_info(
         is_level_max=unit_full_data.is_level_max,
         is_rank_max=unit_full_data.is_rank_max,
         is_signed=unit_data.is_signed,
+        costume=unit_full_data.costume if show_costume else None,
         is_skill_level_max=unit_full_data.is_skill_level_max,
         is_removable_skill_capacity_max=removable_skill_max,
         removable_skill_ids=[],

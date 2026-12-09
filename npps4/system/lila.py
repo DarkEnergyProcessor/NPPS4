@@ -12,6 +12,7 @@ from . import advanced
 from . import album
 from . import award
 from . import background
+from . import costume
 from . import exchange
 from . import item
 from . import item_model
@@ -60,9 +61,10 @@ class UserData(pydantic.BaseModel):
     limited_effort_event_id: int
     current_live_effort_point: int
     current_limited_effort_point: int
+    costume_status: bool = True
 
 
-class UnitData(pydantic.BaseModel):
+class UnitData(unit_model.CostumeMixin):
     unit_id: int
     flags: int  # bits: 0 = active, 1 = fav. flag, 2 = signed, 3-4 = rank, 5-6 = display rank
     exp: int
@@ -132,6 +134,7 @@ class CommonItemData(pydantic.BaseModel):
 
 
 class AccountData(pydantic.BaseModel):
+    costume: list[unit_model.CostumeInfo] = pydantic.Field(default_factory=list)
     user: UserData
     background: list[int]
     award: list[int]
@@ -208,6 +211,7 @@ async def export_user(
         limited_effort_event_id=target.limited_effort_event_id,
         current_live_effort_point=target.current_live_effort_point,
         current_limited_effort_point=target.current_limited_effort_point,
+        costume_status=target.costume_status,
     )
 
     # Backgrounds
@@ -235,6 +239,7 @@ async def export_user(
             level_limit_id=unit_data.level_limit_id,
             removable_skill_capacity=unit_data.unit_removable_skill_capacity,
             removable_skills=[],
+            costume=await costume.get_equipped(context, unit_data),
         )
         unit_data_list.append(unit_data_serialized)
         unit_owning_user_id_lookup[unit_data.id] = len(unit_data_list)
@@ -386,6 +391,7 @@ async def export_user(
         exchange=exchange_points,
         accessory=accessory_list,
         album=album_list,
+        costume=await costume.get_all(context, target),
     )
 
     return export_account_data(account_data, secret_key)
@@ -425,6 +431,7 @@ async def import_user(context: idol.BasicSchoolIdolContext, serialized_data: Acc
     target.passwd = serialized_data.user.passwd
     target.transfer_sha1 = serialized_data.user.transfer_sha1
     target.name = serialized_data.user.name
+    target.costume_status = serialized_data.user.costume_status
     target.bio = serialized_data.user.bio
     target.exp = serialized_data.user.exp
     target.game_coin = serialized_data.user.coin
@@ -467,6 +474,9 @@ async def import_user(context: idol.BasicSchoolIdolContext, serialized_data: Acc
         await unit.add_unit_removable_skill(context, target, removable_skill_id, amount)
 
     # Units
+    for variant in serialized_data.costume:
+        await costume.unlock(context, target, variant)
+
     reverse_unit_owning_user_id_lookup: dict[int, int] = {}
     for i, unit_sdata in enumerate(serialized_data.unit, 1):
         unit_data = await unit.add_unit_simple(
@@ -489,6 +499,8 @@ async def import_user(context: idol.BasicSchoolIdolContext, serialized_data: Acc
         )
         assert unit_data is not None
         unit_data.favorite_flag = bool(unit_sdata.flags & 2)
+        if unit_sdata.costume is not None and not await costume.equip(context, target, unit_data, unit_sdata.costume):
+            raise ValueError("invalid equipped costume in account data")
         reverse_unit_owning_user_id_lookup[i] = unit_data.id
 
         for removable_skill_id in unit_sdata.removable_skills:

@@ -58,8 +58,28 @@ class IncentiveItem(pydantic.BaseModel):
                 except ValueError:
                     pass
             unit_item = await unit.create_unit_item(context, i.item_id, i.amount, extra_data)
+            if isinstance(unit_item, unit_model.CostumeItem):
+                return CostumeIncentiveItem(
+                    incentive_id=obj.incentive_id,
+                    incentive_item_id=obj.incentive_item_id,
+                    add_type=obj.add_type,
+                    amount=obj.amount,
+                    item_category_id=obj.item_category_id,
+                    incentive_message=obj.incentive_message,
+                    insert_date=obj.insert_date,
+                    remaining_time=obj.remaining_time,
+                    item_id=unit_item.item_id,
+                    attribute=unit_item.attribute,
+                    unit_rarity_id=unit_item.unit_rarity_id,
+                    is_signed=unit_item.is_signed,
+                    is_rank_max=unit_item.is_rank_max,
+                )
             unit.populate_unit_item_to_other(unit_item, obj)
         return obj
+
+
+class CostumeIncentiveItem(IncentiveItem, unit_model.CostumeItem):
+    pass
 
 
 class RewardOrder(enum.IntFlag):

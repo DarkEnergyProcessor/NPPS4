@@ -127,6 +127,7 @@ async def _greeting_user(context: idol.SchoolIdolUserParams, player: main.User) 
             love=center.love,
             rank=center.rank,
             display_rank=center.display_rank,
+            costume=data.costume if player.costume_status else None,
             smile=stats.smile,
             cute=stats.pure,
             cool=stats.cool,

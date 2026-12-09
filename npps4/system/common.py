@@ -34,7 +34,7 @@ class TimestampMixin(pydantic.BaseModel):
     server_timestamp: int = pydantic.Field(default_factory=util.time)
 
 
-class CenterUnitInfo(pydantic.BaseModel):
+class CenterUnitInfo(unit_model.CostumeMixin):
     unit_id: int
     level: int
     love: int

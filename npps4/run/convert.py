@@ -11,6 +11,7 @@ from .. import util
 from ..game import album
 from ..game import award
 from ..game import background
+from ..game import costume
 from ..game import exchange
 from ..game import item
 from ..game import live
@@ -39,6 +40,10 @@ class SIFResponse[T](pydantic.BaseModel):
     status_code: Literal[200]
 
 
+class CostumeStatusInfo(pydantic.BaseModel):
+    costume_status: bool = True
+
+
 class ConvertRequest(pydantic.BaseModel):
     userinfo: SIFResponse[user.UserInfoResponse]
     api1: SIFResponse[
@@ -49,7 +54,7 @@ class ConvertRequest(pydantic.BaseModel):
             APIResponse[unit.UnitDeckInfoResponse],  # 3
             APIResponse[unit_model.SupporterListInfoResponse],  # 4
             APIResponse[unit_model.RemovableSkillInfoResponse],  # 5
-            Any,  # costume/costumeList
+            APIResponse[costume.CostumeListResponse] | None,  # costume/costumeList
             APIResponse[album.AlbumAllResponse],  # 7
             APIResponse[scenario.ScenarioStatusResponse],  # 8
             APIResponse[subscenario.SubScenarioStatusResponse],  # 9
@@ -74,7 +79,7 @@ class ConvertRequest(pydantic.BaseModel):
     api2: SIFResponse[
         tuple[
             Any,  # login/topInfo
-            Any,  # login/topInfoOnce
+            APIResponse[CostumeStatusInfo] | None,  # login/topInfoOnce
             Any,  # unit/accessoryAll
             APIResponse[museum.MuseumInfoResponse],
         ]
@@ -97,7 +102,10 @@ async def main():
 @app.post("/")
 async def convert(request: fastapi.Request, request_data: ConvertRequest) -> ConvertResponse:
     try:
+        settings = request_data.api2.response_data[1]
+        closet = request_data.api1.response_data[6]
         user_data = lila.UserData(
+            costume_status=settings.result.costume_status if settings else True,
             key=None,
             passwd=None,
             transfer_sha1=None,
@@ -167,6 +175,7 @@ async def convert(request: fastapi.Request, request_data: ConvertRequest) -> Con
                     level_limit_id=unit_data.level_limit_id,
                     removable_skill_capacity=unit_data.unit_removable_skill_capacity,
                     removable_skills=[],
+                    costume=unit_data.costume,
                 )
                 unit_data_list.append(unit_data_serialized)
                 unit_owning_user_id_lookup[unit_data.unit_owning_user_id] = len(unit_data_list)
@@ -260,6 +269,7 @@ async def convert(request: fastapi.Request, request_data: ConvertRequest) -> Con
         # TODO: Normal live unlock
 
         account_data = lila.AccountData(
+            costume=closet.result.costume_list if closet else [],
             user=user_data,
             background=background_list,
             award=award_list,
