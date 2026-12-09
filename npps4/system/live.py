@@ -422,12 +422,20 @@ async def get_special_live_rotation_difficulty_id(context: idol.BasicSchoolIdolC
     current_day = util.get_days_since_unix()
 
     for group_id, live_list in rotation_group_time.items():
-        current_day_modulo = current_day % len(live_list)
+        cycle_length = len(live_list)
+        slots: dict[int, int] = {}
+        displaced: list[int] = []
 
-        for live_difficulty_id, day_time in live_list:
-            if day_time % len(live_list) == current_day_modulo:
-                result[group_id] = live_difficulty_id
-                break
+        for live_difficulty_id, day_time in sorted(live_list, key=lambda entry: entry[1]):
+            slot = day_time % cycle_length
+            if slot in slots:
+                displaced.append(live_difficulty_id)
+            else:
+                slots[slot] = live_difficulty_id
+
+        empty_slots = (slot for slot in range(cycle_length) if slot not in slots)
+        slots.update(zip(empty_slots, displaced, strict=True))
+        result[group_id] = slots[current_day % cycle_length]
 
     return result
 
