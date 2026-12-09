@@ -35,6 +35,7 @@ if not config.is_script_mode():
     from . import profile
     from . import ranking
     from . import reward
+    from . import rlive
     from . import scenario
     from . import secretbox
     from . import stamp
