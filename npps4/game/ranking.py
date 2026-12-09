@@ -126,7 +126,7 @@ async def ranking_player(context: idol.SchoolIdolUserParams, request: RankingPla
     items: list[RankingData] = []
     current_rank: int | None = None
 
-    for i, rank in enumerate(rankings, request.page * 20 + 1):
+    for i, rank in enumerate(rankings, page * ranking.QUERY_PER_PAGE + 1):
         target_user = await user.get(context, rank.user_id)
         if target_user is None:
             continue

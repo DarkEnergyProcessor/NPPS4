@@ -117,8 +117,7 @@ async def get_daily_ranking_by_user(context: idol.BasicSchoolIdolContext, user_i
             | ((main.PlayerRanking.score == target.score) & (main.PlayerRanking.id < target.id))
         ),
     )
-    result = await context.db.main.execute(q)
-    players_before = result.scalar() or 0
+    players_before = await context.db.main.scalar(q) or 0
 
     page_index = players_before // 20
     page_offset = page_index * 20
