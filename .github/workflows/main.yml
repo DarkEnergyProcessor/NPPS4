@@ -128,7 +128,7 @@ jobs:
     if: >-
       vars.NPPS4_PUBLISH == '1' &&
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+      startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
