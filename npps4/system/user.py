@@ -144,7 +144,7 @@ async def find_by_key(context: idol.BasicSchoolIdolContext, key: str):
     return result.scalar()
 
 
-async def find_by_invite_code(context: idol.BasicSchoolIdolContext, invite_code: int):
+async def find_by_invite_code(context: idol.BasicSchoolIdolContext, invite_code: str):
     q = sqlalchemy.select(main.User).where(main.User.invite_code == invite_code).limit(1)
     result = await context.db.main.execute(q)
     return result.scalar()

@@ -151,14 +151,7 @@ async def friend_list(context: idol.SchoolIdolUserParams, request: FriendListReq
 @idol.register("friend", "search")
 async def friend_search(context: idol.SchoolIdolUserParams, request: FriendSearchRequest) -> FriendSearchResponse:
     current_user = await user.get_current(context)
-
-    try:
-        invite_code_int = int(request.invite_code)
-    except ValueError:
-        raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_USER_NOT_EXISTS) from None
-
-    target_user = await user.find_by_invite_code(context, invite_code_int)
-
+    target_user = await user.find_by_invite_code(context, request.invite_code)
     if target_user is None or target_user.center_unit_owning_user_id == 0:
         raise idol.error.by_code(idol.error.ERROR_CODE_FRIEND_USER_NOT_EXISTS)
 
