@@ -1,8 +1,11 @@
+import enum
+
 import sqlalchemy
 
 from . import common
 from . import item_model
 from .. import const
+from .. import data
 from .. import db
 from .. import idol
 from ..db import item
@@ -82,6 +85,70 @@ async def get_item_list(context: idol.BasicSchoolIdolContext, user: main.User):
             general_item_list.append(item_count)
 
     return general_item_list, buff_item_list, reinforce_item_list
+
+
+class GeneralItemType(enum.IntEnum):
+    OTHER = 0
+    SECRETBOX_ITEM = 1
+    SCENARIO_KEY = 2
+    LOTTERY = 5
+    UNIT_MAX_LEVEL = 6
+    RANK_UP = 7
+
+
+class GeneralItemCount(common.ItemCount):
+    general_item_type: GeneralItemType
+    use_button_flag: bool
+
+
+async def get_general_item_details(
+    context: idol.BasicSchoolIdolContext, items: list[common.ItemCount]
+) -> list[GeneralItemCount]:
+    if not items:
+        return []
+
+    item_ids = [entry.item_id for entry in items]
+    scenario_key_items = await context.db.item.scalars(
+        sqlalchemy.select(item.KGItem.item_id).where(
+            item.KGItem.item_id.in_(item_ids),
+            item.KGItem.item_category_id == const.SCENARIO_KEY_ITEM_CATEGORY_ID,
+        )
+    )
+    max_level_items = await context.db.item.scalars(
+        sqlalchemy.select(item.UnitEnhanceItem.item_id).where(
+            item.UnitEnhanceItem.item_id.in_(item_ids),
+            item.UnitEnhanceItem.enhance_type == const.UNIT_ENHANCE_TYPE_MAX_LEVEL,
+        )
+    )
+    lottery_items = await context.db.item.scalars(
+        sqlalchemy.select(item.LotteryTicket.item_id).where(item.LotteryTicket.item_id.in_(item_ids))
+    )
+    rank_up_items = await context.db.item.scalars(
+        sqlalchemy.select(item.UserRankUpItem.item_id).where(item.UserRankUpItem.item_id.in_(item_ids))
+    )
+    item_types = dict.fromkeys(scenario_key_items, GeneralItemType.SCENARIO_KEY)
+    item_types.update(dict.fromkeys(max_level_items, GeneralItemType.UNIT_MAX_LEVEL))
+    item_types.update(dict.fromkeys(lottery_items, GeneralItemType.LOTTERY))
+    item_types.update(dict.fromkeys(rank_up_items, GeneralItemType.RANK_UP))
+
+    scouting_costs: dict[int, int] = {}
+    for box in data.get().secretbox_data.values():
+        for button in box.buttons:
+            for cost in button.costs:
+                if cost.cost_type == const.SECRETBOX_COST_TYPE.ITEM_TICKET and cost.cost_item_id is not None:
+                    item_id = cost.cost_item_id
+                    scouting_costs[item_id] = min(scouting_costs.get(item_id, cost.cost_amount), cost.cost_amount)
+                    item_types[item_id] = GeneralItemType.SECRETBOX_ITEM
+
+    return [
+        GeneralItemCount(
+            item_id=entry.item_id,
+            amount=entry.amount,
+            general_item_type=item_types.get(entry.item_id, GeneralItemType.OTHER),
+            use_button_flag=entry.item_id in scouting_costs and entry.amount >= scouting_costs[entry.item_id],
+        )
+        for entry in items
+    ]
 
 
 async def get_item_data(context: idol.BasicSchoolIdolContext, /, user: main.User, item_id: int):
