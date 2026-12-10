@@ -846,14 +846,15 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
         context, current_user, accomplished_achievement.accomplished, accomplished_achievement_rewards
     )
 
+    guest_friend_status = const.FRIEND_STATUS.FRIEND
     given_social_point = 0
     guest = await user.get(context, live_in_progress.party_user_id)
     if guest is not None:
-        is_friend = await friend.status(context, current_user, guest) == const.FRIEND_STATUS.FRIEND
+        guest_friend_status = await friend.status(context, current_user, guest)
         never_used = not await live.has_been_used_as_guest(context, current_user, guest)
         given_social_point = (
             game_mater.GAME_SETTING.live_social_point_for_friend
-            if is_friend
+            if guest_friend_status == const.FRIEND_STATUS.FRIEND
             else game_mater.GAME_SETTING.live_social_point_for_others
         ) * never_used
         if never_used:
@@ -927,6 +928,7 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
             context, accomplished_achievement.new, new_achievement_rewards
         ),
         new_achievement_cnt=len(accomplished_achievement.new),
+        can_send_friend_request=guest_friend_status == const.FRIEND_STATUS.OTHER,
         museum_info=await museum.get_museum_info_data(context, current_user),
         present_cnt=await reward.count_presentbox(context, current_user),
     )
