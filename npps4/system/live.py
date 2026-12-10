@@ -660,3 +660,33 @@ async def get_enh_live_difficulty_ids(context: idol.BasicSchoolIdolContext, /, l
         context.set_cache("adjacent_live_difficulty_id", live_info.live_difficulty_id, output)
 
     return output
+
+
+async def has_been_used_as_guest(
+    context: idol.BasicSchoolIdolContext, /, user: main.User, guest: main.User, day: int | None = None
+):
+    if user.id == guest.id:
+        # Don't consider ourself as being used
+        return False
+
+    day = day if day is not None else util.get_days_since_unix()
+    q = (
+        sqlalchemy.select(main.UsedGuest)
+        .where(main.UsedGuest.user_id == user.id, main.UsedGuest.day == day, main.UsedGuest.guest_id == guest.id)
+        .limit(1)
+    )
+    used_guest = await context.db.main.scalar(q)
+    return used_guest is not None
+
+
+async def mark_has_been_used_as_guest(
+    context: idol.BasicSchoolIdolContext, /, user: main.User, guest: main.User, day: int | None = None
+):
+    if user.id == guest.id:
+        # Don't consider ourself as being used
+        return
+
+    day = day if day is not None else util.get_days_since_unix()
+    used_guest = main.UsedGuest(user_id=user.id, day=day, guest_id=guest.id)
+    context.db.main.add(used_guest)
+    await context.db.main.flush()
