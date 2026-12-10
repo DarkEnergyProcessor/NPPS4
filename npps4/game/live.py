@@ -9,6 +9,7 @@ from .. import const
 from .. import idol
 from .. import util
 from ..config import config
+from ..db import game_mater
 from ..system import achievement
 from ..system import advanced
 from ..system import class_system as class_system_module
@@ -429,7 +430,11 @@ async def live_partylist(context: idol.SchoolIdolUserParams, request: LivePartyL
     # Process the friend pts here
     for p in party_list:
         p.friend_status = int(friend_status.get(p.user_info.user_id, False))
-        p.available_social_point = (p.friend_status + 1) * 5 * (not has_been_used.get(p.user_info.user_id, False))
+        p.available_social_point = (
+            game_mater.GAME_SETTING.live_social_point_for_friend
+            if p.friend_status
+            else game_mater.GAME_SETTING.live_social_point_for_others
+        ) * (not has_been_used.get(p.user_info.user_id, False))
 
     if len(party_list) == 0:
         # Fallback: Put ourselves in so progression not stuck
@@ -630,6 +635,11 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
 
     if request.max_combo > len(beatmap_data.notes_list):
         raise idol.error.IdolError(detail="...", http_code=423)
+
+    # FIXME: This live reward thing should be recorded to allow live show continuation work
+    context.db.main.expunge(live_in_progress)
+    if not await live.clean_live_in_progress(context, current_user):
+        raise idol.error.IdolError(detail="attempt to finish live show without playing", http_code=403)
 
     # Get old data
     live_clear_data = await live.get_live_clear_data(context, current_user, request.live_difficulty_id, True)
@@ -836,9 +846,21 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
         context, current_user, accomplished_achievement.accomplished, accomplished_achievement_rewards
     )
 
-    # Clean live in progress
-    context.db.main.expunge(live_in_progress)
-    await live.clean_live_in_progress(context, current_user)
+    given_social_point = 0
+    guest = await user.get(context, live_in_progress.party_user_id)
+    if guest is not None:
+        is_friend = await friend.status(context, current_user, guest) == const.FRIEND_STATUS.FRIEND
+        never_used = not await live.has_been_used_as_guest(context, current_user, guest)
+        given_social_point = (
+            game_mater.GAME_SETTING.live_social_point_for_friend
+            if is_friend
+            else game_mater.GAME_SETTING.live_social_point_for_others
+        ) * never_used
+        if never_used:
+            await live.mark_has_been_used_as_guest(context, current_user, guest)
+
+    if given_social_point > 0:
+        current_user.social_point += given_social_point
 
     # Store precise log score
     if request.precise_score_log["live_setting"]["precise_score_auto_update_flag"]:
@@ -879,7 +901,7 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
             player_exp_lp_max=common.BeforeAfter[int](before=old_user_info.energy_max, after=user_info.energy_max),
             game_coin=given_g,
             game_coin_reward_box_flag=False,
-            social_point=0,  # TODO: Add actual social point
+            social_point=given_social_point,
         ),
         reward_unit_list=reward_unit_list,
         unlocked_subscenario_ids=subscenario_unlocks,
