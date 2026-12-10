@@ -544,6 +544,19 @@ class NewFriends(common.Base, kw_only=True):
     __table_args__ = (sqlalchemy.UniqueConstraint(requester_id, accepter_id),)
 
 
+class UsedGuest(common.Base, kw_only=True):
+    id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
+    user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+    day: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default_factory=util.get_days_since_unix, index=True)
+    guest_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
+    )
+
+    __table_args__ = (sqlalchemy.UniqueConstraint(user_id, day, guest_id),)
+
+
 class MigrationFixes(common.Base, kw_only=True):
     revision: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(primary_key=True)
 
