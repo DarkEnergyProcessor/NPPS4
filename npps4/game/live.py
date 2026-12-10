@@ -156,6 +156,10 @@ class LivePlayResponse(common.TimestampMixin):
     live_bonus: LivePlayBonus | None = None
 
 
+class LiveContinueResponse(common.TimestampMixin):
+    after_sns_coin: int
+
+
 class LiveRewardPreciseList(pydantic.BaseModel):
     effect: int
     count: int
@@ -603,6 +607,15 @@ async def live_play(context: idol.SchoolIdolUserParams, request: LivePlayRequest
         # TODO: Medley Festival
         live_list=[LivePlayList(live_info=beatmap_data, deck_info=stats)],
     )
+
+
+@idol.register("live", "continue")
+async def live_continue(context: idol.SchoolIdolUserParams) -> LiveContinueResponse:
+    current_user = await user.get_current(context)
+    if await live.get_live_in_progress(context, current_user) is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_LIVE_PLAY_DATA_NOT_FOUND)
+
+    return LiveContinueResponse(after_sns_coin=user.get_loveca(current_user))
 
 
 @idol.register("live", "gameover")
