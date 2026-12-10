@@ -170,7 +170,7 @@ async def secretbox_gachapon(context: idol.SchoolIdolUserParams, request: Secret
         assert reward_data.as_item_reward.unit_rarity_id is not None
 
         if not isinstance(reward_data.as_item_reward, unit_model.UnitItem):
-            await unit.add_supporter_unit(context, current_user, reward_data.unit_id)
+            await advanced.add_item(context, current_user, reward_data.as_item_reward)
         else:
             if util.SYSRAND.randint(0, 1) == 1 and await unit.has_signed_variant(context, unit_id):
                 reward_data.as_item_reward.is_signed = True

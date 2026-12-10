@@ -138,7 +138,16 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
             return AddResult(bool(await unit.grant_accessories(context, user, i.item_id, i.amount)))
         case const.ADD_TYPE.UNIT:
             if await unit.is_support_member(context, i.item_id):
-                return AddResult(await unit.add_supporter_unit(context, user, i.item_id, i.amount))
+                success = await unit.add_supporter_unit(context, user, i.item_id, i.amount)
+                if success:
+                    # Reward listeners skip support members when caching playable units.
+                    if isinstance(i, unit_model.UnitSupportItem):
+                        i.is_support_member = True
+                    else:
+                        support_item = await unit.create_unit_item(context, i.item_id, i.amount)
+                        support_item.is_support_member = True
+                        unit.populate_unit_item_to_other(support_item, i)
+                return AddResult(success)
             else:
                 unit_cnt = await unit.count_units(context, user, True)
                 if (unit_cnt + i.amount) < user.unit_max:

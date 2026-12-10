@@ -659,7 +659,10 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
 
     # Give live goal rewards
     for reward_data in itertools.chain(live_goal_rewards, special_reward):
-        await advanced.add_item(context, current_user, reward_data)
+        add_result = await advanced.add_item(context, current_user, reward_data)
+        if not add_result.success and reward_data.add_type == const.ADD_TYPE.UNIT:
+            await reward.add_item(context, current_user, reward_data, "Live Show! Reward")
+            reward_data.reward_box_flag = True
 
     # This is the intended EXP and G drop
     target_difficulty_index = min(max(live_setting.difficulty, 1), 4) - 1
