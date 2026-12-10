@@ -123,11 +123,17 @@ async def get_friends(
     filter_type: FriendQueryType,
     sort_type: FriendSortBy,
     page: int,
-    max_pages: int = 40,
+    max_pages: int | None = 40,
     prune_new_list: bool = False,
 ):
-    """Return the total and a page of users with their new-friend flags before optional pruning."""
-    if page < 0 or max_pages < 1:
+    """Return the total and matching users with their new-friend flags before optional pruning.
+
+    Set max_pages to None with page=0 to return all matches.
+    """
+    if max_pages is None and page != 0:
+        raise ValueError("none max pages must set page to 0")
+
+    if page < 0 or (max_pages is not None and max_pages < 1):
         raise ValueError("page must be nonnegative and page size must be positive")
 
     outgoing = sqlalchemy.select(main.Friends.accepter_id).where(main.Friends.requester_id == current_user.id)
@@ -146,7 +152,7 @@ async def get_friends(
         .exists()
     )
     query = sqlalchemy.select(main.User).where(main.User.id.in_(other_ids), has_center)
-    offset = page * max_pages
+    offset = page * max_pages if max_pages is not None else 0
     descending = sort_type in DESCENDING
 
     sort_key = None
@@ -191,11 +197,14 @@ async def get_friends(
             ranked.append((-value if descending else value, other))
         ranked.sort(key=lambda entry: (entry[0], entry[1].id))
         count = len(ranked)
-        users = [other for _, other in ranked[offset : offset + max_pages]]
+        end = offset + max_pages if max_pages is not None else None
+        users = [other for _, other in ranked[offset:end]]
     else:
         count = await context.db.main.scalar(sqlalchemy.select(sqlalchemy.func.count()).select_from(query.subquery()))
         query = query.order_by(sort_key.desc() if descending else sort_key.asc(), main.User.id)
-        users = list(await context.db.main.scalars(query.offset(offset).limit(max_pages)))
+        if max_pages is not None:
+            query = query.offset(offset).limit(max_pages)
+        users = list(await context.db.main.scalars(query))
 
     if filter_type == FriendQueryType.FRIEND:
         flags = await is_new_friends(context, current_user, [other.id for other in users])
