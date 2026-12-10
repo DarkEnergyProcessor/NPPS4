@@ -27,6 +27,7 @@ MAPVK_VSC_TO_VK_EX = 3
 ESCAPE_SCAN = 0x01
 CONTROL_KEY = 0x11
 KEY_DOWN_STATE = 0x8000
+EXE = ("sampleproject.exe", "lovelive.exe")
 
 
 def normalized(value: str) -> str:
@@ -162,7 +163,7 @@ class WindowsInput:
                         size = wintypes.DWORD(len(path))
                         if self.query_image(handle, 0, path, ctypes.byref(size)):
                             executable = pathlib.Path(path.value)
-                            if executable.name.casefold() == "sampleproject.exe":
+                            if executable.name.lower() in EXE:
                                 games.append((window, executable))
                                 return False
                     finally:
@@ -286,7 +287,9 @@ def play(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Play a local SIF chart through SampleProject.exe for testing.")
+    parser = argparse.ArgumentParser(
+        description="Play a local SIF chart through SampleProject.exe/lovelive.exe for testing."
+    )
     parser.add_argument("song", help="substring of the English or Japanese song title")
     parser.add_argument("difficulty", type=int, help="numeric difficulty from the Live database")
     parser.add_argument("--chart", help="chart filename when the song has multiple charts at that difficulty")
