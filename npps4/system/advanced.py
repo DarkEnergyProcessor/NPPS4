@@ -273,19 +273,15 @@ async def get_user_guest_party_info(context: idol.BasicSchoolIdolContext, user: 
     )
 
 
-async def get_random_user_for_partylist(
-    context: idol.BasicSchoolIdolContext, /, user: main.User, *, include_current: bool = True, limit: int = 3
-):
+async def get_random_user_for_partylist(context: idol.BasicSchoolIdolContext, /, *exclude: int, limit: int = 3):
     q = (
         sqlalchemy.select(main.User)
-        .where(main.User.tutorial_state == -1, main.User.id != user.id)
+        .where(main.User.tutorial_state == -1, main.User.id.not_in(exclude))
         .order_by(sqlalchemy.func.random())
         .limit(limit)
     )
     result = await context.db.main.execute(q)
     userlist = list(result.scalars())
-    if include_current:
-        userlist.insert(0, user)
     return userlist
 
 
