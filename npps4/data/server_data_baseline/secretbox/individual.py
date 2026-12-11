@@ -37,7 +37,7 @@ def _banner(
                 guaranteed_rarity=2,
             ),
             schema.SecretboxButton(
-                button_type=const.SECRETBOX_BUTTON_TYPE.DEFAULT_SINGLE,
+                button_type=const.SECRETBOX_BUTTON_TYPE.DEFAULT_TICKET_SINGLE,
                 costs=[
                     schema.SecretboxCost(cost_type=const.SECRETBOX_COST_TYPE.ITEM_TICKET, cost_item_id=1, cost_amount=1)
                 ],
