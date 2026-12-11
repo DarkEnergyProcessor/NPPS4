@@ -35,6 +35,7 @@ a = Analysis(
         "npps4.scriptutils.boot",
         "npps4.scriptutils.user",
         "npps4.script_dummy",
+        "websockets.__version__",
         *collect_submodules("npps4"),
     ],
     hookspath=[],
