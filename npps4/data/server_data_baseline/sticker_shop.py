@@ -24,8 +24,9 @@ sticker_shop: list[schema.StickerShop] = [
         name="MAXアップジュエル",
         name_en="Level Cap Jewel",
         costs=[
-            schema.ExchangeCost(rarity=4, cost=1),
-            schema.ExchangeCost(rarity=6, cost=1),
+            schema.ExchangeCost(rarity=2, cost=100),
+            schema.ExchangeCost(rarity=3, cost=5),
+            schema.ExchangeCost(rarity=5, cost=1),
         ],
     ),
     *updown.sticker,
