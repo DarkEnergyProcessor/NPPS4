@@ -1,26 +1,35 @@
 import pydantic
 
-
 from .. import idol
-from .. import util
+from ..db import main
 from ..system import achievement
 from ..system import advanced
 from ..system import common
-from ..system import museum
 from ..system import reward
 from ..system import unit
 from ..system import unit_model
 from ..system import user
 
+ACHIEVEMENT_PAGE_SIZE = 50
 
-class AchievementUnaccomplishedFilter(pydantic.BaseModel):
+
+class AchievementCategoryPage(pydantic.BaseModel):
     filter_category_id: int
     achievement_list: list[achievement.AchievementData]
     count: int
-    is_last: bool = True
+    is_last: bool
 
 
-class AchievementUnaccomplishedResponse(pydantic.RootModel[list[AchievementUnaccomplishedFilter]]):
+class AchievementListResponse(pydantic.RootModel[list[AchievementCategoryPage]]):
+    pass
+
+
+class AchievementPagingRequest(pydantic.BaseModel):
+    filter_category_id: int
+    from_count: int = pydantic.Field(ge=0)
+
+
+class AchievementPagingAccomplishedResponse(pydantic.RootModel[list[achievement.AchievementData]]):
     pass
 
 
@@ -41,39 +50,70 @@ class AchievementRewardOpenAllResponse(AchievementRewardOpenResponse):
     opened_num: int
 
 
-@idol.register("achievement", "unaccomplishList")
-async def achievement_unaccomplishlist(context: idol.SchoolIdolUserParams) -> AchievementUnaccomplishedResponse:
+async def _achievement_category_page(
+    context: idol.SchoolIdolUserParams,
+    current_user: main.User,
+    filter_category_id: int,
+    offset: int,
+    *,
+    accomplished: bool,
+) -> AchievementCategoryPage:
+    rows, total = await achievement.get_achievement_page(
+        context, current_user, filter_category_id, offset, ACHIEVEMENT_PAGE_SIZE, accomplished=accomplished
+    )
+    rewards = [await achievement.get_achievement_rewards(context, ach) for ach in rows]
+    if accomplished:
+        rewards = await advanced.fixup_achievement_reward(context, current_user, rewards)
+    entries = await achievement.to_game_representation(context, rows, rewards)
+    next_offset = offset + len(entries)
+    return AchievementCategoryPage(
+        filter_category_id=filter_category_id,
+        achievement_list=entries,
+        # The unaccomplished loader feeds count back as from_count. The history view uses the total.
+        count=total if accomplished else min(next_offset, total),
+        is_last=not entries or next_offset >= total,
+    )
+
+
+async def _initial_achievement_list(context: idol.SchoolIdolUserParams, *, accomplished: bool):
     current_user = await user.get_current(context)
-    filter_ids = await achievement.get_achievement_filter_ids(context)
+    return AchievementListResponse(
+        [
+            await _achievement_category_page(context, current_user, category_id, 0, accomplished=accomplished)
+            for category_id in await achievement.get_achievement_filter_ids(context)
+        ]
+    )
 
-    result: list[AchievementUnaccomplishedFilter] = []
-    for fcat in filter_ids:
-        unaccomplished = await achievement.get_unclaimed_achievements_by_filter_id(context, current_user, fcat)
-        unaccomplished_rewards = [await achievement.get_achievement_rewards(context, ach) for ach in unaccomplished]
-        ach_list = await achievement.to_game_representation(context, unaccomplished, unaccomplished_rewards)
-        result.append(
-            AchievementUnaccomplishedFilter(filter_category_id=fcat, achievement_list=ach_list, count=len(ach_list))
-        )
 
-    return AchievementUnaccomplishedResponse.model_validate(result)
+@idol.register("achievement", "unaccomplishList")
+async def achievement_unaccomplishlist(context: idol.SchoolIdolUserParams) -> AchievementListResponse:
+    return await _initial_achievement_list(context, accomplished=False)
 
 
 @idol.register("achievement", "initialAccomplishedList")
-async def achievement_initialaccomplishlist(context: idol.SchoolIdolUserParams) -> AchievementUnaccomplishedResponse:
+async def achievement_initialaccomplishlist(context: idol.SchoolIdolUserParams) -> AchievementListResponse:
+    return await _initial_achievement_list(context, accomplished=True)
+
+
+@idol.register("achievement", "pagingUnaccomplishList")
+async def achievement_paging_unaccomplish_list(
+    context: idol.SchoolIdolUserParams, request: AchievementPagingRequest
+) -> AchievementCategoryPage:
     current_user = await user.get_current(context)
-    filter_ids = await achievement.get_achievement_filter_ids(context)
+    return await _achievement_category_page(
+        context, current_user, request.filter_category_id, request.from_count, accomplished=False
+    )
 
-    result: list[AchievementUnaccomplishedFilter] = []
-    for fcat in filter_ids:
-        accomplished = await achievement.get_accomplished_achievements_by_filter_id(context, current_user, fcat)
-        accomplished_rewards = [await achievement.get_achievement_rewards(context, ach) for ach in accomplished]
-        accomplished_rewards = await advanced.fixup_achievement_reward(context, current_user, accomplished_rewards)
-        ach_list = await achievement.to_game_representation(context, accomplished, accomplished_rewards)
-        result.append(
-            AchievementUnaccomplishedFilter(filter_category_id=fcat, achievement_list=ach_list, count=len(ach_list))
-        )
 
-    return AchievementUnaccomplishedResponse.model_validate(result)
+@idol.register("achievement", "pagingAccomplishedList")
+async def achievement_paging_accomplished_list(
+    context: idol.SchoolIdolUserParams, request: AchievementPagingRequest
+) -> AchievementPagingAccomplishedResponse:
+    current_user = await user.get_current(context)
+    page = await _achievement_category_page(
+        context, current_user, request.filter_category_id, request.from_count, accomplished=True
+    )
+    return AchievementPagingAccomplishedResponse(page.achievement_list)
 
 
 @idol.register("achievement", "rewardOpen")

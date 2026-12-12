@@ -1427,14 +1427,20 @@ async def get_unclaimed_achievements(
     return list(result.scalars())
 
 
-async def get_unclaimed_achievements_by_filter_id(
-    context: idol.BasicSchoolIdolContext, user: main.User, achievement_filter_category_id: int
-):
+def _achievements_by_filter_query(user: main.User, achievement_filter_category_id: int, *, accomplished: bool):
     q = sqlalchemy.select(main.Achievement).where(
         main.Achievement.user_id == user.id,
         main.Achievement.achievement_filter_category_id == achievement_filter_category_id,
-        (main.Achievement.is_accomplished == False) | (main.Achievement.is_reward_claimed == False),
     )
+    if accomplished:
+        return q.where(main.Achievement.is_accomplished == True)
+    return q.where((main.Achievement.is_accomplished == False) | (main.Achievement.is_reward_claimed == False))
+
+
+async def get_unclaimed_achievements_by_filter_id(
+    context: idol.BasicSchoolIdolContext, user: main.User, achievement_filter_category_id: int
+):
+    q = _achievements_by_filter_query(user, achievement_filter_category_id, accomplished=False)
     result = await context.db.main.execute(q)
     return list(result.scalars())
 
@@ -1442,13 +1448,28 @@ async def get_unclaimed_achievements_by_filter_id(
 async def get_accomplished_achievements_by_filter_id(
     context: idol.BasicSchoolIdolContext, user: main.User, achievement_filter_category_id: int
 ):
-    q = sqlalchemy.select(main.Achievement).where(
-        main.Achievement.user_id == user.id,
-        main.Achievement.achievement_filter_category_id == achievement_filter_category_id,
-        main.Achievement.is_accomplished == True,
-    )
+    q = _achievements_by_filter_query(user, achievement_filter_category_id, accomplished=True)
     result = await context.db.main.execute(q)
     return list(result.scalars())
+
+
+async def get_achievement_page(
+    context: idol.BasicSchoolIdolContext,
+    user: main.User,
+    filter_category_id: int,
+    offset: int,
+    limit: int,
+    *,
+    accomplished: bool,
+):
+    q = _achievements_by_filter_query(user, filter_category_id, accomplished=accomplished)
+    total = await context.db.main.scalar(q.with_only_columns(sqlalchemy.func.count()).select_from(main.Achievement))
+    total = total or 0
+    if offset >= total:
+        return [], total
+
+    result = await context.db.main.scalars(q.order_by(main.Achievement.id).offset(offset).limit(limit))
+    return list(result), total
 
 
 async def mark_achievement_reward_claimed(context: idol.BasicSchoolIdolContext, ach: main.Achievement):
