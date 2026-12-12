@@ -338,7 +338,7 @@ async def reward_sellunit(context: idol.SchoolIdolUserParams, request: RewardSel
     before_user = await user.get_user_info(context, current_user)
     sale = await reward.sell_presentbox_units(context, current_user, rarity_ids)
     if sale is None:
-        raise idol.error.by_code(idol.error.ERROR_CODE_INCENTIVE_NONE)
+        raise idol.error.by_code(idol.error.ERROR_CODE_NO_UNIT_IS_SELLABLE)
 
     total, reward_box_flag, exchange_points = sale
     return RewardSellUnitResponse(

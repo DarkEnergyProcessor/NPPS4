@@ -234,10 +234,18 @@ async def sell_presentbox_units(context: idol.BasicSchoolIdolContext, user: main
     incentives = await get_presentbox(
         context, user, FilterConfig(category=RewardCategory.MEMBERS, filter=[0, 0]), limit=0
     )
+    max_bond_query = sqlalchemy.select(main.Album.unit_id).where(
+        main.Album.user_id == user.id, main.Album.love_max_flag
+    )
+    max_bond_unit_ids = set(await context.db.main.scalars(max_bond_query))
+
     total = 0
     sold = False
     exchange_amounts: dict[int, int] = {}
     for incentive in incentives:
+        if incentive.item_id not in max_bond_unit_ids:
+            continue
+
         if incentive.unit_rarity is not None and incentive.unit_rarity not in rarity_ids:
             continue
 
@@ -250,26 +258,24 @@ async def sell_presentbox_units(context: idol.BasicSchoolIdolContext, user: main
             continue
 
         unit_item = await resolve_incentive(context, user, incentive)
-        if isinstance(unit_item, unit_model.UnitItem):
-            stats = await unit.get_unit_stats_from_unit_data(
-                context,
-                unit.UnitStatsCalculationID(
-                    unit_id=unit_item.unit_id,
-                    exp=unit_item.exp,
-                    max_level=unit_item.max_level,
-                    level_limit_id=unit_item.level_limit_id,
-                ),
-            )
-            sale_price = stats.sale_price
-            if await exchange.should_give_sticker(context, unit_item.unit_id):
-                point_id = await unit.get_exchange_point_id_by_unit_id(context, unit_item.unit_id)
-                if point_id > 0:
-                    exchange_amounts[point_id] = exchange_amounts.get(point_id, 0) + incentive.amount
-        else:
-            pattern = await unit.get_unit_level_up_pattern(context, unit_info.unit_level_up_pattern_id)
-            sale_price = pattern[0].sale_price
+        if not isinstance(unit_item, unit_model.UnitItem):
+            continue
 
-        total += sale_price * incentive.amount
+        stats = await unit.get_unit_stats_from_unit_data(
+            context,
+            unit.UnitStatsCalculationID(
+                unit_id=unit_item.unit_id,
+                exp=unit_item.exp,
+                max_level=unit_item.max_level,
+                level_limit_id=unit_item.level_limit_id,
+            ),
+        )
+        if await exchange.should_give_sticker(context, unit_item.unit_id):
+            point_id = await unit.get_exchange_point_id_by_unit_id(context, unit_item.unit_id)
+            if point_id > 0:
+                exchange_amounts[point_id] = exchange_amounts.get(point_id, 0) + incentive.amount
+
+        total += stats.sale_price * incentive.amount
         await remove_incentive(context, incentive)
         sold = True
 
