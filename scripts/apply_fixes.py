@@ -117,7 +117,7 @@ async def run_apply(revisions: dict[str, ScriptInfo], echo: bool):
 
         if fixes is None:
             # Run first revision
-            print(f"Applying '{current_target.module["revision"]}")
+            print(f"Applying '{current_target.module["revision"]}'")
             await current_target.module["main"](context)
             fixes = npps4.db.main.MigrationFixes(revision=current_target.module["revision"])
             context.db.main.add(fixes)
@@ -129,7 +129,7 @@ async def run_apply(revisions: dict[str, ScriptInfo], echo: bool):
             current_target = revisions[fixes.revision].next
 
         while current_target is not None:
-            print(f"Applying '{current_target.module["revision"]}")
+            print(f"Applying '{current_target.module["revision"]}'")
             await current_target.module["main"](context)
             fixes.revision = current_target.module["revision"]
             current_target = current_target.next

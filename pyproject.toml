@@ -1,6 +1,6 @@
 [project]
 name = "npps4"
-version = "2026.1211.0" # YYYY.MMDD.N
+version = "2026.1212.0" # YYYY.MMDD.N
 description = "Null-Pointer Private Server 4th Iteration"
 readme = "README.md"
 license = "Zlib"
