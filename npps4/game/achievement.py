@@ -83,6 +83,9 @@ async def achievement_rewardopen(
     current_user = await user.get_current(context)
     achievement_id = int(request.accomplish_id)
     ach = await achievement.get_achievement(context, current_user, achievement_id)
+    if not ach.is_accomplished or ach.is_reward_claimed:
+        raise idol.error.IdolError(detail=f"achievement reward is not claimable for id {achievement_id}")
+
     ach_info = await achievement.get_achievement_info(context, ach.achievement_id)
     rewards = await achievement.get_achievement_rewards(context, ach)
     new_rewards = await advanced.fixup_achievement_reward(context, current_user, [rewards])
@@ -112,7 +115,7 @@ async def achievement_rewardopen(
         accomplished_achievement_list=[],
         unaccomplished_achievement_cnt=achievement_count,
         added_achievement_list=[],
-        new_achievement_cnt=achievement_count,
+        new_achievement_cnt=0,
         before_user_info=before_user,
         after_user_info=await user.get_user_info(context, current_user),
         reward_item_list=rewards,
@@ -156,7 +159,7 @@ async def achievement_rewardopenall(context: idol.SchoolIdolUserParams) -> Achie
         accomplished_achievement_list=[],
         unaccomplished_achievement_cnt=achievement_count,
         added_achievement_list=[],
-        new_achievement_cnt=achievement_count,
+        new_achievement_cnt=0,
         before_user_info=before_user,
         after_user_info=await user.get_user_info(context, current_user),
         reward_item_list=reward_item_list,
