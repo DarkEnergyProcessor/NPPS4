@@ -774,6 +774,11 @@ async def unit_wait(context: idol.SchoolIdolUserParams, request: UnitWaitOrActiv
                 await unit.detach_unit_removable_skill(context, unit_data, removable_skill_id)
 
             await unit.detach_from_all_deck(context, current_user, unit_data)
+
+            accessory = await unit.get_worn_accessory(context, unit_data.id)
+            if accessory is not None:
+                unit.set_accessory_wearer(accessory, None)
+
             # Move to waiting room
             unit_data.costume_id = None
             unit_data.active = False
