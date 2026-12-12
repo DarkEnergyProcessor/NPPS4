@@ -90,9 +90,83 @@ jobs:
         path: dist
         if-no-files-found: error
 
+  android:
+    runs-on: ubuntu-latest
+    needs: syntax-check
+    steps:
+    - name: Checkout NPPS4-Android
+      uses: actions/checkout@v7
+      with:
+        repository: DarkEnergyProcessor/NPPS4-Android
+        submodules: false
+    - name: Checkout NPPS4 for Chaquopy
+      uses: actions/checkout@v7
+      with:
+        path: app/src/main/python
+    - name: Setup Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '25'
+    - name: Setup Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+    - name: Set Android version from pyproject.toml
+      shell: python
+      run: |
+        import pathlib
+        import re
+        import tomllib
+
+        with pathlib.Path("app/src/main/python/pyproject.toml").open("rb") as source:
+            version = tomllib.load(source)["project"]["version"]
+
+        match = re.fullmatch(r"([0-9]{4})\.([0-9]{4})\.[0-9]+", version)
+        if match is None:
+            raise ValueError(f"Expected NPPS4 version in YYYY.MMDD.N format, got {version!r}")
+
+        version_code = f"{match[1]}{match[2]}"
+        version_name = f"v0.0.{version_code}"
+
+        gradle_file = pathlib.Path("app/build.gradle")
+        gradle = gradle_file.read_text(encoding="utf-8")
+        gradle, code_count = re.subn(r"(?m)^([ \t]*versionCode )[0-9]+$", rf"\g<1>{version_code}", gradle)
+        gradle, name_count = re.subn(r'(?m)^([ \t]*versionName )"[^"\n]*"$', rf'\g<1>"{version_name}"', gradle)
+        if (code_count, name_count) != (1, 1):
+            raise ValueError("Expected one versionCode and one versionName in app/build.gradle")
+
+        gradle_file.write_text(gradle, encoding="utf-8")
+    - name: Prepare envvars.txt
+      shell: python
+      env:
+        NPPS4_CONFIG_DOWNLOAD_N4DLAPI_SERVER: ${{ secrets.NPPS4_CONFIG_DOWNLOAD_N4DLAPI_SERVER }}
+      run: |
+        import os
+
+        server = os.environ.get("NPPS4_CONFIG_DOWNLOAD_N4DLAPI_SERVER", "")
+        if server:
+            with open("envvars.txt", "w", encoding="utf-8") as envvars:
+                envvars.write("NPPS4_CONFIG_DOWNLOAD_BACKEND=n4dlapi\n")
+                envvars.write(f"NPPS4_CONFIG_DOWNLOAD_N4DLAPI_SERVER={server}\n")
+    - name: Build APKs
+      run: ./gradlew assemble
+    - name: Upload debug APK
+      uses: actions/upload-artifact@v7
+      with:
+        name: npps4-android-debug
+        path: app/build/outputs/apk/debug/app-debug.apk
+        if-no-files-found: error
+    - name: Upload unsigned release APK
+      uses: actions/upload-artifact@v7
+      with:
+        name: npps4-android-release-unsigned
+        path: app/build/outputs/apk/release/app-release-unsigned.apk
+        if-no-files-found: error
+
   upload-continuous:
     runs-on: ubuntu-latest
-    needs: [pyinstaller, artifact-docker]
+    needs: [pyinstaller, artifact-docker, android]
     if: github.event_name == 'push' && github.ref_name == 'master'
     permissions:
       contents: write
@@ -103,9 +177,11 @@ jobs:
       run: curl -LO https://github.com/TheAssassin/pyuploadtool/releases/download/continuous/pyuploadtool-x86_64.AppImage && chmod +x pyuploadtool-x86_64.AppImage
     - name: Download Artifacts
       uses: actions/download-artifact@v8
+      with:
+        pattern: '{pyinstaller-npps4-*,npps4-docker-*,npps4-android-debug}'
     - name: List All Files
       run: ls -alFR
-    - name: Zip Files
+    - name: Package Continuous Assets
       run: |
         set -e
         for dir in pyinstaller-npps4-*/; do
@@ -114,13 +190,14 @@ jobs:
         done
         mv npps4-docker-X64/npps4.tar.gz npps4-dockerimage-x86-64.tar.gz
         mv npps4-docker-ARM64/npps4.tar.gz npps4-dockerimage-aarch64.tar.gz
+        mv npps4-android-debug/app-debug.apk npps4-android-debug.apk
     - name: Upload to Release
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         GITHUB_CONTINUOUS_RELEASE_TYPE: prerelease
         GITHUB_CONTINUOUS_RELEASE_NAME: Continuous Build
         GITHUB_CONTINUOUS_RELEASE_TAG: continuous
-      run: ./pyuploadtool-x86_64.AppImage pyinstaller-npps4-*.zip npps4-dockerimage-*.tar.gz
+      run: ./pyuploadtool-x86_64.AppImage pyinstaller-npps4-*.zip npps4-dockerimage-*.tar.gz npps4-android-debug.apk
 
   upload-release:
     runs-on: ubuntu-latest
@@ -136,6 +213,8 @@ jobs:
       run: sudo apt-get install --assume-yes zip
     - name: Download artifacts
       uses: actions/download-artifact@v8
+      with:
+        pattern: pyinstaller-npps4-*
     - name: Package release assets
       run: |
         set -e
