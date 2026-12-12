@@ -80,7 +80,7 @@ class ConvertRequest(pydantic.BaseModel):
         tuple[
             Any,  # login/topInfo
             APIResponse[CostumeStatusInfo] | None,  # login/topInfoOnce
-            Any,  # unit/accessoryAll
+            APIResponse[unit.UnitAccessoryInfoResponse] | None,  # unit/accessoryAll
             APIResponse[museum.MuseumInfoResponse],
         ]
     ]
@@ -184,6 +184,24 @@ async def convert(request: fastapi.Request, request_data: ConvertRequest) -> Con
         user_data.center_unit_owning_user_id = unit_owning_user_id_lookup[
             request_data.api1.response_data[15].result.user.unit_owning_user_id
         ]
+
+        accessory_list: list[lila.AccessoryData] = []
+        accessory_response = request_data.api2.response_data[2]
+        if accessory_response is not None:
+            wearer_by_accessory_id = {
+                wearing.accessory_owning_user_id: unit_owning_user_id_lookup.get(wearing.unit_owning_user_id)
+                for wearing in accessory_response.result.wearing_info
+            }
+            accessory_list = [
+                lila.AccessoryData(
+                    accessory_id=accessory.accessory_id,
+                    exp=accessory.exp,
+                    rank_up_count=accessory.rank_up_count,
+                    favorite_flag=accessory.favorite_flag,
+                    equipping_unit_owning_user_id=wearer_by_accessory_id.get(accessory.accessory_owning_user_id),
+                )
+                for accessory in accessory_response.result.accessory_list
+            ]
 
         # Supporter unit
         supp_unit_list: list[lila.CommonItemData] = [
@@ -290,6 +308,7 @@ async def convert(request: fastapi.Request, request_data: ConvertRequest) -> Con
             reinforce_items=reinforce_item_list,
             recovery_items=recovery_item_list,
             exchange=exchange_points,
+            accessory=accessory_list,
         )
 
         payload, signature = lila.export_account_data(
