@@ -11,6 +11,7 @@ import sqlalchemy
 from . import advanced
 from . import album
 from . import common
+from . import friend
 from . import item
 from . import item_model
 from . import unit
@@ -701,13 +702,12 @@ class CheckFriendCount(AchievementChecker[AchievementUpdateAnywhere]):
         data: AchievementUpdateAnywhere,
         achievement_info: achievement.Achievement,
     ) -> int:
-        return oldvalue
+        return await friend.count_friends(context, user)
 
     async def is_accomplished(
         self, context: idol.BasicSchoolIdolContext, value: int, achievement_info: achievement.Achievement
     ) -> bool:
-        # TODO: query friend count
-        return False
+        return value >= self.maxvalue(achievement_info)
 
     @property
     def recursive(self):

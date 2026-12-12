@@ -130,7 +130,7 @@ When to check: Clearing a main story.
 
 When to check: Anywhere
 
-* `params1` - Amount of friends (recursive track).
+* `params1` - Number of friends (global track).
 
 ### Login (Type 27)
 

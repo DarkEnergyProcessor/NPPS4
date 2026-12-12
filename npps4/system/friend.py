@@ -3,6 +3,8 @@ import enum
 
 import sqlalchemy
 
+from . import achievement
+from . import advanced
 from . import unit
 from .. import const
 from .. import idol
@@ -230,6 +232,12 @@ async def accept(context: idol.BasicSchoolIdolContext, /, current_user: main.Use
     friend.accepted = True
     context.db.main.add(main.NewFriends(requester_id=target_user.id, accepter_id=current_user.id))
     await context.db.main.flush()
+
+    for player in (current_user, target_user):
+        achievements = await achievement.check(context, player)
+        rewards = [await achievement.get_achievement_rewards(context, ach) for ach in achievements.accomplished]
+        rewards = await advanced.fixup_achievement_reward(context, player, rewards)
+        await achievement.process_achievement_reward(context, player, achievements.accomplished, rewards)
 
 
 async def unfriend(context: idol.BasicSchoolIdolContext, /, current_user: main.User, target_user: main.User) -> None:
