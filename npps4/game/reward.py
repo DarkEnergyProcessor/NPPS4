@@ -117,7 +117,9 @@ class RewardOpenResponse(achievement.AchievementMixin, user.UserDiffMixin, unit_
     present_cnt: int
 
 
-class RewardOpenAllResponse(achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin):
+class RewardOpenAllResponse(
+    achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin, unit_model.SupporterListInfoResponse
+):
     reward_num: int
     opened_num: int
     total_num: int
@@ -298,6 +300,7 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
     opened = len(reward_item_list)
 
     return RewardOpenAllResponse(
+        unit_support_list=await unit.get_unit_support_list_response(context, current_user),
         accomplished_achievement_list=await achievement.to_game_representation(
             context, achievement_list.accomplished, accomplished_rewards
         ),
