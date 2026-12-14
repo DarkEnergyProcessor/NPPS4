@@ -11,10 +11,10 @@ import npps4.system.user
 revision = "8_achievement_fix_1"
 prev_revision = "7_give_loveca_to_cleared_songs"
 
-FIXES_ACHIEVEMENT_IDS = [503, *range(508, 588, 10)]
-
 
 async def main(context: npps4.idol.BasicSchoolIdolContext):
+    FIXES_ACHIEVEMENT_IDS = [503, *range(508, 588, 10)]
+
     q = sqlalchemy.select(npps4.db.main.Achievement).where(
         npps4.db.main.Achievement.achievement_id.in_(FIXES_ACHIEVEMENT_IDS),
         npps4.db.main.Achievement.is_accomplished == True,

@@ -5,7 +5,6 @@ import sqlalchemy
 import npps4.idol
 import npps4.db.main
 import npps4.db.achievement
-import npps4.system.achievement
 
 revision = "4_update_achievement_reset_type"
 prev_revision = "3_update_incentive_unit_extra_data"

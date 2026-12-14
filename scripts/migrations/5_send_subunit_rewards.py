@@ -1,7 +1,5 @@
 import npps4.script_dummy  # isort:skip
 
-import sqlalchemy
-
 import npps4.idol
 
 revision = "5_send_subunit_rewards"

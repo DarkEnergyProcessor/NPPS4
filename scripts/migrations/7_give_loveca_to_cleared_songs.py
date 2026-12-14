@@ -11,10 +11,10 @@ import npps4.system.reward
 revision = "7_give_loveca_to_cleared_songs"
 prev_revision = "6_send_subunit_rewards_take2"
 
-FIXES_ACHIEVEMENT_IDS = [10090010, *range(10090012, 10090019)]
-
 
 async def main(context: npps4.idol.BasicSchoolIdolContext):
+    FIXES_ACHIEVEMENT_IDS = [10090010, *range(10090012, 10090019)]
+
     q = sqlalchemy.select(npps4.db.main.User)
 
     async for target_user in await context.db.main.stream_scalars(q):
