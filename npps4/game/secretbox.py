@@ -46,7 +46,9 @@ class SecretboxItems(pydantic.BaseModel):
     item: list[common.AnyItem]
 
 
-class SecretboxPonResponse(achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin):
+class SecretboxPonResponse(
+    achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin, unit_model.SupporterListInfoResponse
+):
     is_unit_max: bool
     item_list: list[common.ItemCount]
     gauge_info: SecretboxAddedGaugeInfo = pydantic.Field(default_factory=SecretboxAddedGaugeInfo)  # TODO
@@ -231,6 +233,7 @@ async def secretbox_gachapon(context: idol.SchoolIdolUserParams, request: Secret
     item_list = await item.get_item_list(context, current_user)
 
     return SecretboxPonResponse(
+        unit_support_list=await unit.get_unit_support_list_response(context, current_user),
         before_user_info=before_user_info,
         after_user_info=await user.get_user_info(context, current_user),
         accomplished_achievement_list=await achievement.to_game_representation(

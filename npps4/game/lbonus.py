@@ -14,6 +14,8 @@ from ..system import item_model
 from ..system import lbonus
 from ..system import museum
 from ..system import reward
+from ..system import unit
+from ..system import unit_model
 from ..system import user
 
 
@@ -36,7 +38,7 @@ class LoginBonusTotalLogin(pydantic.BaseModel):
     reward: list[pydantic.SerializeAsAny[common.AnyItem]] | None = None
 
 
-class LoginBonusResponse(achievement.AchievementMixin, common.TimestampMixin):
+class LoginBonusResponse(achievement.AchievementMixin, common.TimestampMixin, unit_model.SupporterListInfoResponse):
     sheets: list = pydantic.Field(default_factory=list)
     calendar_info: LoginBonusCalendarInfo
     ad_info: ad_model.AdInfo
@@ -127,6 +129,7 @@ async def lbonus_execute(context: idol.SchoolIdolUserParams) -> LoginBonusRespon
     current_date = f"{current_datetime.year}-{current_datetime.month}-{current_datetime.day}"
 
     return LoginBonusResponse(
+        unit_support_list=await unit.get_unit_support_list_response(context, current_user),
         calendar_info=LoginBonusCalendarInfo(
             current_date=current_date,
             current_month=LoginBonusCalendarMonthInfo(

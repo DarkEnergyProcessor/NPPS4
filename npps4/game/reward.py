@@ -189,7 +189,6 @@ async def reward_open(context: idol.SchoolIdolUserParams, request: RewardOpenReq
     before_user = await user.get_user_info(context, current_user)
     item_data = await reward.resolve_incentive(context, current_user, incentive)
     add_result = await advanced.add_item(context, current_user, item_data)
-    supp_units = await unit.get_all_supporter_unit(context, current_user)
     success = bool(add_result)
 
     album_trigger = []
@@ -222,7 +221,7 @@ async def reward_open(context: idol.SchoolIdolUserParams, request: RewardOpenReq
     )
 
     return RewardOpenResponse(
-        unit_support_list=[unit_model.SupporterInfoResponse(unit_id=supp[0], amount=supp[1]) for supp in supp_units],
+        unit_support_list=await unit.get_unit_support_list_response(context, current_user),
         before_user_info=before_user,
         after_user_info=await user.get_user_info(context, current_user),
         accomplished_achievement_list=await achievement.to_game_representation(

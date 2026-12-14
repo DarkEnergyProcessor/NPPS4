@@ -6,6 +6,8 @@ from ..system import common
 from ..system import museum
 from ..system import reward
 from ..system import scenario
+from ..system import unit
+from ..system import unit_model
 from ..system import user
 
 import pydantic
@@ -31,7 +33,9 @@ class ScenarioRewardRequest(ScenarioStartupRequest):
     is_skipped: bool
 
 
-class ScenarioRewardResponse(achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin):
+class ScenarioRewardResponse(
+    achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin, unit_model.SupporterListInfoResponse
+):
     clear_scenario: ScenarioStartupRequest
     next_level_info: list[user.NextLevelInfo]
     unlock_random_live: bool = False  # TODO
@@ -107,6 +111,7 @@ async def scenario_reward(context: idol.SchoolIdolUserParams, request: ScenarioR
     )
 
     return ScenarioRewardResponse(
+        unit_support_list=await unit.get_unit_support_list_response(context, current_user),
         clear_scenario=request,
         before_user_info=old_user_info,
         after_user_info=await user.get_user_info(context, current_user),

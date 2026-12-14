@@ -315,7 +315,9 @@ class LiveRewardGoalAccomplishedInfo(pydantic.BaseModel):
     rewards: list[pydantic.SerializeAsAny[common.AnyItem]]
 
 
-class LiveRewardResponse(achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin):
+class LiveRewardResponse(
+    achievement.AchievementMixin, common.TimestampMixin, user.UserDiffMixin, unit_model.SupporterListInfoResponse
+):
     live_info: list[live_model.LiveInfo]
     rank: int
     combo_rank: int
@@ -902,6 +904,7 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
     user_info = await user.get_user_info(context, current_user)
 
     return LiveRewardResponse(
+        unit_support_list=await unit.get_unit_support_list_response(context, current_user),
         live_info=[await live.get_live_info_without_notes(context, request.live_difficulty_id, live_setting)],
         rank=score_rank,
         combo_rank=combo_rank,
