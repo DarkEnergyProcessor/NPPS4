@@ -496,7 +496,35 @@
 					"title": "Name En"
 				},
 				"button_type": {
-					"$ref": "#/$defs/SECRETBOX_BUTTON_TYPE"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SECRETBOX_BUTTON_TYPE"
+						},
+						{
+							"enum": [
+								"DEFAULT_SINGLE",
+								"DEFAULT_MULTI",
+								"MULTI_COST",
+								"LIMIT_SINGLE",
+								"LIMIT_MULTI",
+								"NORMAL_FREE",
+								"NORMAL_SINGLE",
+								"NORMAL_MULTI",
+								"STUB_A",
+								"STUB_B",
+								"STUB_C",
+								"FREE_SINGLE",
+								"FREE_MULTI",
+								"DEFAULT_TICKET_SINGLE",
+								"DEFAULT_TICKET_MULTI1",
+								"DEFAULT_TICKET_MULTI2",
+								"LIMIT_TICKET_SINGLE",
+								"LIMIT_TICKET_MULTI1",
+								"LIMIT_TICKET_MULTI2"
+							],
+							"type": "string"
+						}
+					]
 				},
 				"costs": {
 					"items": {
@@ -570,7 +598,22 @@
 		"SecretboxCost": {
 			"properties": {
 				"cost_type": {
-					"$ref": "#/$defs/SECRETBOX_COST_TYPE"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SECRETBOX_COST_TYPE"
+						},
+						{
+							"enum": [
+								"NON_COST",
+								"LOVECA",
+								"ITEM_TICKET",
+								"FRIEND",
+								"FREE_TICKET",
+								"GAME_COIN"
+							],
+							"type": "string"
+						}
+					]
 				},
 				"cost_item_id": {
 					"anyOf": [
@@ -651,6 +694,21 @@
 					"anyOf": [
 						{
 							"$ref": "#/$defs/SECRETBOX_LAYOUT_TYPE"
+						},
+						{
+							"enum": [
+								"DEFAULT",
+								"STEP_UP",
+								"EXTRA",
+								"BOX",
+								"BOX_TYPE",
+								"STUB",
+								"SELECT",
+								"LUCKY_BAG",
+								"SELECT_UNIT",
+								"PICKUP_BOOST"
+							],
+							"type": "string"
 						},
 						{
 							"type": "null"
@@ -760,6 +818,18 @@
 					"anyOf": [
 						{
 							"$ref": "#/$defs/SECRETBOX_ANIMATION_TYPE"
+						},
+						{
+							"enum": [
+								"DEFAULT_TYPE_A",
+								"DEFAULT_TYPE_B",
+								"SIMPLE",
+								"SELECT",
+								"BOX_TYPE_A",
+								"BOX_TYPE_B",
+								"DEFAULT_TYPE_C"
+							],
+							"type": "string"
 						},
 						{
 							"type": "null"

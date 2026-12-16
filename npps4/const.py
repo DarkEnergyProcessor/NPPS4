@@ -25,7 +25,31 @@ COMMON_UNIT_EXPIRY = 86400 * 60  # 60 days
 MAX_EFFORT_SCORE = 300000000  # 300 million
 
 
-class ADD_TYPE(enum.IntEnum):
+class _IntEnumWithNameValidation(enum.IntEnum):
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls,
+        source_type: Any,
+        handler: pydantic.GetCoreSchemaHandler,
+    ) -> pydantic_core.core_schema.CoreSchema:
+        schema = handler(source_type)
+
+        def validate_name(value: Any) -> Any:
+            if isinstance(value, str) and value in cls.__members__:
+                return cls[value]
+
+            return value
+
+        return pydantic_core.core_schema.no_info_before_validator_function(
+            validate_name,
+            schema,
+            json_schema_input_schema=pydantic_core.core_schema.union_schema(
+                [schema, pydantic_core.core_schema.literal_schema(list(cls.__members__))]
+            ),
+        )
+
+
+class ADD_TYPE(_IntEnumWithNameValidation):
     NONE = 0
     ITEM = 1000
     UNIT = 1001
@@ -62,28 +86,6 @@ class ADD_TYPE(enum.IntEnum):
     MUSEUM = 14000
     AD_REWARD = 50000
 
-    @classmethod
-    def __get_pydantic_core_schema__(
-        cls,
-        source_type: Any,
-        handler: pydantic.GetCoreSchemaHandler,
-    ) -> pydantic_core.core_schema.CoreSchema:
-        schema = handler(source_type)
-
-        def validate_name(value: Any) -> Any:
-            if isinstance(value, str) and value in cls.__members__:
-                return cls[value]
-
-            return value
-
-        return pydantic_core.core_schema.no_info_before_validator_function(
-            validate_name,
-            schema,
-            json_schema_input_schema=pydantic_core.core_schema.union_schema(
-                [schema, pydantic_core.core_schema.literal_schema(list(cls.__members__))]
-            ),
-        )
-
 
 class LIVE_TYPE(enum.IntEnum):
     NORMAL = 1
@@ -112,7 +114,7 @@ class LIVE_GOAL_TYPE(enum.IntEnum):
     CLEAR = 3
 
 
-class SECRETBOX_COST_TYPE(enum.IntEnum):
+class SECRETBOX_COST_TYPE(_IntEnumWithNameValidation):
     NON_COST = 0
     LOVECA = 3001
     ITEM_TICKET = 1000
@@ -121,7 +123,7 @@ class SECRETBOX_COST_TYPE(enum.IntEnum):
     GAME_COIN = 3000
 
 
-class SECRETBOX_LAYOUT_TYPE(enum.IntEnum):
+class SECRETBOX_LAYOUT_TYPE(_IntEnumWithNameValidation):
     DEFAULT = 0
     STEP_UP = 1
     EXTRA = 2
@@ -134,7 +136,7 @@ class SECRETBOX_LAYOUT_TYPE(enum.IntEnum):
     PICKUP_BOOST = 10
 
 
-class SECRETBOX_BUTTON_TYPE(enum.IntEnum):
+class SECRETBOX_BUTTON_TYPE(_IntEnumWithNameValidation):
     DEFAULT_SINGLE = 1
     DEFAULT_MULTI = 2
     MULTI_COST = 3
@@ -156,7 +158,7 @@ class SECRETBOX_BUTTON_TYPE(enum.IntEnum):
     LIMIT_TICKET_MULTI2 = 19
 
 
-class SECRETBOX_ANIMATION_TYPE(enum.IntEnum):
+class SECRETBOX_ANIMATION_TYPE(_IntEnumWithNameValidation):
     DEFAULT_TYPE_A = 1
     DEFAULT_TYPE_B = 2
     SIMPLE = 3
