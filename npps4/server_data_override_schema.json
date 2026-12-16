@@ -118,7 +118,51 @@
 		"BaseItem": {
 			"properties": {
 				"add_type": {
-					"$ref": "#/$defs/ADD_TYPE"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ADD_TYPE"
+						},
+						{
+							"enum": [
+								"NONE",
+								"ITEM",
+								"UNIT",
+								"ACCESSORY",
+								"GAME_COIN",
+								"LOVECA",
+								"SOCIAL_POINT",
+								"INVITE_POINT",
+								"PLAYER_EXP",
+								"UNIT_MAX",
+								"EXCHANGE_POINT",
+								"FRIEND_MAX",
+								"WAITING_UNIT_MAX",
+								"TRAINING_MAX",
+								"LIVE",
+								"AWARD",
+								"BACKGROUND",
+								"SCENARIO",
+								"EVENT_SCENARIO",
+								"MULTI_UNIT_SCENARIO",
+								"LIVE_SE",
+								"LIVE_ICON",
+								"SCHOOL_IDOL_SKILL",
+								"STAMP",
+								"EVENT_POINT",
+								"EVENT_ICON",
+								"QUEST_EXCHANGE_POINT",
+								"SELECTABLE_REWARD",
+								"LOTTERY_TICKET",
+								"RECOVER_LP_ITEM",
+								"TRADE_CAPITAL",
+								"FEVER_SKILL",
+								"PASSIVE_EFFECT",
+								"MUSEUM",
+								"AD_REWARD"
+							],
+							"type": "string"
+						}
+					]
 				},
 				"item_id": {
 					"title": "Item Id",
@@ -153,7 +197,51 @@
 		"BaseItemWithWeight": {
 			"properties": {
 				"add_type": {
-					"$ref": "#/$defs/ADD_TYPE"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ADD_TYPE"
+						},
+						{
+							"enum": [
+								"NONE",
+								"ITEM",
+								"UNIT",
+								"ACCESSORY",
+								"GAME_COIN",
+								"LOVECA",
+								"SOCIAL_POINT",
+								"INVITE_POINT",
+								"PLAYER_EXP",
+								"UNIT_MAX",
+								"EXCHANGE_POINT",
+								"FRIEND_MAX",
+								"WAITING_UNIT_MAX",
+								"TRAINING_MAX",
+								"LIVE",
+								"AWARD",
+								"BACKGROUND",
+								"SCENARIO",
+								"EVENT_SCENARIO",
+								"MULTI_UNIT_SCENARIO",
+								"LIVE_SE",
+								"LIVE_ICON",
+								"SCHOOL_IDOL_SKILL",
+								"STAMP",
+								"EVENT_POINT",
+								"EVENT_ICON",
+								"QUEST_EXCHANGE_POINT",
+								"SELECTABLE_REWARD",
+								"LOTTERY_TICKET",
+								"RECOVER_LP_ITEM",
+								"TRADE_CAPITAL",
+								"FEVER_SKILL",
+								"PASSIVE_EFFECT",
+								"MUSEUM",
+								"AD_REWARD"
+							],
+							"type": "string"
+						}
+					]
 				},
 				"item_id": {
 					"title": "Item Id",
@@ -1084,6 +1172,46 @@
 					"anyOf": [
 						{
 							"$ref": "#/$defs/ADD_TYPE"
+						},
+						{
+							"enum": [
+								"NONE",
+								"ITEM",
+								"UNIT",
+								"ACCESSORY",
+								"GAME_COIN",
+								"LOVECA",
+								"SOCIAL_POINT",
+								"INVITE_POINT",
+								"PLAYER_EXP",
+								"UNIT_MAX",
+								"EXCHANGE_POINT",
+								"FRIEND_MAX",
+								"WAITING_UNIT_MAX",
+								"TRAINING_MAX",
+								"LIVE",
+								"AWARD",
+								"BACKGROUND",
+								"SCENARIO",
+								"EVENT_SCENARIO",
+								"MULTI_UNIT_SCENARIO",
+								"LIVE_SE",
+								"LIVE_ICON",
+								"SCHOOL_IDOL_SKILL",
+								"STAMP",
+								"EVENT_POINT",
+								"EVENT_ICON",
+								"QUEST_EXCHANGE_POINT",
+								"SELECTABLE_REWARD",
+								"LOTTERY_TICKET",
+								"RECOVER_LP_ITEM",
+								"TRADE_CAPITAL",
+								"FEVER_SKILL",
+								"PASSIVE_EFFECT",
+								"MUSEUM",
+								"AD_REWARD"
+							],
+							"type": "string"
 						},
 						{
 							"type": "null"

@@ -1,5 +1,10 @@
 import enum
 
+import pydantic
+import pydantic_core.core_schema
+
+from typing import Any
+
 # https://w.atwiki.jp/lovelive-sif/pages/38.html
 LIVE_EXP_DROP = [12, 26, 43, 83]
 LIVE_GOLD_DROP = [
@@ -56,6 +61,28 @@ class ADD_TYPE(enum.IntEnum):
     PASSIVE_EFFECT = 12000
     MUSEUM = 14000
     AD_REWARD = 50000
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls,
+        source_type: Any,
+        handler: pydantic.GetCoreSchemaHandler,
+    ) -> pydantic_core.core_schema.CoreSchema:
+        schema = handler(source_type)
+
+        def validate_name(value: Any) -> Any:
+            if isinstance(value, str) and value in cls.__members__:
+                return cls[value]
+
+            return value
+
+        return pydantic_core.core_schema.no_info_before_validator_function(
+            validate_name,
+            schema,
+            json_schema_input_schema=pydantic_core.core_schema.union_schema(
+                [schema, pydantic_core.core_schema.literal_schema(list(cls.__members__))]
+            ),
+        )
 
 
 class LIVE_TYPE(enum.IntEnum):
