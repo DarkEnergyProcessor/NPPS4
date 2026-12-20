@@ -3,6 +3,13 @@ import enum
 import pydantic
 
 
+def IfNone(value):
+    return value is None
+
+
+ExcludeIfNone = pydantic.Field(exclude_if=IfNone)
+
+
 class Language(str, enum.Enum):
     en = "en"
     jp = "jp"
