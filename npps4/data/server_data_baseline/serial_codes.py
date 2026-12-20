@@ -7,7 +7,7 @@ from ...system import item_model
 serial_codes = [
     schema.SerialCode(
         serial_code="KMZWA8AWAA",
-        usage_limit=schema.SerialCodeUsageLimit(id="KMZWA8AWAA", **{"global": False}, amount=1),
+        usage_limit=schema.SerialCodeUsageLimit(id="KMZWA8AWAA", global_=False, amount=1),
         action=schema.SerialCodeGiveItem(
             items=[
                 item_model.BaseItem(add_type=const.ADD_TYPE.UNIT, item_id=3546, extra_data={"is_signed": True}),
@@ -94,12 +94,25 @@ serial_codes = [
     ),
     schema.SerialCode(
         serial_code="PHOEBE IS CUTE",
-        usage_limit=schema.SerialCodeUsageLimit(id="Phoebe", **{"global": False}, amount=50),
+        usage_limit=schema.SerialCodeUsageLimit(id="Phoebe", global_=False, amount=50),
         action=schema.SerialCodeGiveItem(
             message_en="Phoebe is cute",
             message_jp="フィービーかわいい",
             items=[item_model.BaseItem(add_type=const.ADD_TYPE.ITEM, item_id=5, amount=25)],
         ),
         caster="upper",
+    ),
+    schema.SerialCode(
+        serial_code="DETECTIVE MUNIN",
+        usage_limit=schema.SerialCodeUsageLimit(id="Munin", global_=False, amount=5),
+        caster="upper",
+        action=schema.SerialCodeGiveItem(
+            message_en="Gift from Detective Munin",
+            message_jp="名探偵ムニンからのプレゼント",
+            items=[
+                item_model.BaseItem(add_type=const.ADD_TYPE.SCHOOL_IDOL_SKILL, item_id=i, amount=5)
+                for i in range(1, 547)
+            ],
+        ),
     ),
 ]
