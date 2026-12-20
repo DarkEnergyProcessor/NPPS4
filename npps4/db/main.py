@@ -8,6 +8,7 @@ import sqlalchemy.ext.asyncio
 import sqlalchemy.orm
 
 from . import common
+from .. import const
 from .. import idoltype
 from .. import util
 from ..config import config
@@ -257,7 +258,9 @@ class Incentive(common.Base, kw_only=True):
     user_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
         common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
     )
-    add_type: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(index=True)
+    add_type: sqlalchemy.orm.Mapped[const.ADD_TYPE] = sqlalchemy.orm.mapped_column(
+        common.IntEnumType(const.ADD_TYPE), index=True
+    )
     item_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(index=True)
     amount: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=1)
     message_jp: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(default="")

@@ -199,7 +199,7 @@ async def resolve_incentive(context: idol.BasicSchoolIdolContext, user: main.Use
     item_data = await advanced.deserialize_item_data(
         context,
         item_model.BaseItem(
-            add_type=const.ADD_TYPE(incentive.add_type),
+            add_type=incentive.add_type,
             item_id=incentive.item_id,
             amount=incentive.amount,
             extra_data=extra_data,
@@ -302,7 +302,7 @@ async def has_at_least_one(
         .select_from(main.Incentive)
         .where(
             main.Incentive.user_id == user.id,
-            main.Incentive.add_type == add_type.value,
+            main.Incentive.add_type == add_type,
             main.Incentive.item_id == item_id,
         )
         .limit(1)

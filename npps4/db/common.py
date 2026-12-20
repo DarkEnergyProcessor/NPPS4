@@ -1,3 +1,4 @@
+import enum
 import re
 
 import sqlalchemy
@@ -64,3 +65,28 @@ class Base(sqlalchemy.orm.MappedAsDataclass, sqlalchemy.orm.DeclarativeBase):
 class MaybeEncrypted:
     release_tag: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column()
     _encryption_release_id: sqlalchemy.orm.Mapped[int | None] = sqlalchemy.orm.mapped_column()
+
+
+class IntEnumType[E: enum.IntEnum](sqlalchemy.TypeDecorator[E]):
+    impl = sqlalchemy.Integer
+    cache_ok = True
+
+    def __init__(self, enum_class: type[E]) -> None:
+        super().__init__()
+        self.enum_class = enum_class
+
+    @property
+    def python_type(self) -> type[E]:
+        return self.enum_class
+
+    def process_bind_param(self, value, dialect) -> int | None:
+        if value is None:
+            return None
+
+        return int(self.enum_class(value))
+
+    def process_result_value(self, value, dialect) -> E | None:
+        if value is None:
+            return None
+
+        return self.enum_class(value)

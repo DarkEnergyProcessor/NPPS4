@@ -28,9 +28,7 @@ def intdefval[T](x: Any, defval: T, /) -> int | T:
 
 
 async def main(context: npps4.idol.BasicSchoolIdolContext):
-    q = sqlalchemy.select(npps4.db.main.Incentive).where(
-        npps4.db.main.Incentive.add_type == int(npps4.const.ADD_TYPE.UNIT)
-    )
+    q = sqlalchemy.select(npps4.db.main.Incentive).where(npps4.db.main.Incentive.add_type == npps4.const.ADD_TYPE.UNIT)
     with await context.db.main.execute(q) as result:
         for row in result.scalars():
             if row.extra_data is not None:

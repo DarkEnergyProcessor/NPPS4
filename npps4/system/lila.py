@@ -312,7 +312,7 @@ async def export_user(
     present_box = await reward.get_presentbox_simple(context, target)
     present_box_list = [
         PresentBoxData(
-            add_type=const.ADD_TYPE(pbox.add_type),
+            add_type=pbox.add_type,
             item_id=pbox.item_id,
             amount=pbox.amount,
             message_jp=pbox.message_jp,

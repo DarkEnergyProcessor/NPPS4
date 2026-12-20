@@ -405,7 +405,7 @@ async def live_partylist(context: idol.SchoolIdolUserParams, request: LivePartyL
     # Check LP
     cap_value = math.ceil(live_info.capital_value * request.lp_factor * config.CONFIG_DATA.gameplay.energy_multiplier)
     match live_info.capital_type:
-        case 1:
+        case const.CAPITAL_TYPE.USE_LP:
             if not user.has_energy(current_user, cap_value):
                 if current_user.energy_max < cap_value:
                     raise idol.error.by_code(idol.error.ERROR_CODE_LIVE_NOT_ENOUGH_MAX_ENERGY)
@@ -548,7 +548,7 @@ async def live_play(context: idol.SchoolIdolUserParams, request: LivePlayRequest
     # Check LP
     cap_value = math.ceil(live_info.capital_value * request.lp_factor * config.CONFIG_DATA.gameplay.energy_multiplier)
     match live_info.capital_type:
-        case 1:
+        case const.CAPITAL_TYPE.USE_LP:
             if not user.has_energy(current_user, cap_value):
                 if current_user.energy_max < cap_value:
                     raise idol.error.by_code(idol.error.ERROR_CODE_LIVE_NOT_ENOUGH_MAX_ENERGY)

@@ -108,6 +108,11 @@ class LIVE_TYPE(enum.IntEnum):
     FREE = 103
 
 
+class CAPITAL_TYPE(enum.IntEnum):
+    USE_LP = 1
+    USE_EP = 2
+
+
 class LIVE_GOAL_TYPE(enum.IntEnum):
     SCORE = 1
     COMBO = 2

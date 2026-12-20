@@ -324,7 +324,7 @@ async def get_goal_rewards(context: idol.BasicSchoolIdolContext, goal_ids: list[
     result = await context.db.live.execute(q)
     return [
         item.item_model.Item(
-            add_type=const.ADD_TYPE(k.add_type),
+            add_type=k.add_type,
             item_id=k.item_id,
             amount=k.amount,
             item_category_id=k.item_category_id or 0,

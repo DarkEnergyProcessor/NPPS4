@@ -4,6 +4,7 @@ import sqlalchemy.orm
 import sqlalchemy.pool
 
 from . import common
+from .. import const
 from ..download import download
 
 
@@ -103,7 +104,9 @@ class Live:
 
 
 class CommonLive:
-    capital_type: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    capital_type: sqlalchemy.orm.Mapped[const.CAPITAL_TYPE] = sqlalchemy.orm.mapped_column(
+        common.IntEnumType(const.CAPITAL_TYPE)
+    )
     capital_value: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
     c_rank_complete: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
     b_rank_complete: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
@@ -208,9 +211,11 @@ class LiveUnitRewardLot(common.GameDBBase):
 
 
 class CommonGoalReward:
-    live_goal_type: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    live_goal_type: sqlalchemy.orm.Mapped[const.LIVE_GOAL_TYPE] = sqlalchemy.orm.mapped_column(
+        common.IntEnumType(const.LIVE_GOAL_TYPE)
+    )
     rank: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
-    add_type: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    add_type: sqlalchemy.orm.Mapped[const.ADD_TYPE] = sqlalchemy.orm.mapped_column(common.IntEnumType(const.ADD_TYPE))
     item_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
     item_category_id: sqlalchemy.orm.Mapped[int | None] = sqlalchemy.orm.mapped_column()
     amount: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
@@ -236,7 +241,9 @@ class LiveGoalRewardCommon(common.GameDBBase, CommonGoalReward):
 
     __tablename__ = "live_goal_reward_common_m"
     live_goal_reward_common_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(primary_key=True)
-    live_type: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    live_type: sqlalchemy.orm.Mapped[const.LIVE_TYPE] = sqlalchemy.orm.mapped_column(
+        common.IntEnumType(const.LIVE_TYPE)
+    )
     difficulty: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
 
 

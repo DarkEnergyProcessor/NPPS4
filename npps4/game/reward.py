@@ -42,7 +42,7 @@ class IncentiveItem(pydantic.BaseModel):
         obj = IncentiveItem(
             incentive_id=i.id,
             incentive_item_id=i.item_id,
-            add_type=const.ADD_TYPE(i.add_type),
+            add_type=i.add_type,
             amount=i.amount,
             item_category_id=0,
             incentive_message=i.get_message(context.lang),

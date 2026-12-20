@@ -15,9 +15,7 @@ prev_revision = None
 async def main(context: npps4.idol.BasicSchoolIdolContext):
     unit_cache_attribute: dict[int, tuple[int, int]] = {}
 
-    q = sqlalchemy.select(npps4.db.main.Incentive).where(
-        npps4.db.main.Incentive.add_type == int(npps4.const.ADD_TYPE.UNIT)
-    )
+    q = sqlalchemy.select(npps4.db.main.Incentive).where(npps4.db.main.Incentive.add_type == npps4.const.ADD_TYPE.UNIT)
     with await context.db.main.execute(q) as result:
         for row in result.scalars():
             hitit = False
