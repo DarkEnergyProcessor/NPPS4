@@ -79,7 +79,7 @@ async def handover_exec(context: idol.SchoolIdolUserParams, request: HandoverExe
 @idol.register("handover", "kidInfo")
 async def handover_kidinfo(context: idol.SchoolIdolUserParams) -> KIDInfoResponse:
     # TODO
-    util.stub("handover", "kidInfo", context.raw_request_data)
+    util.stub("handover", "kidInfo")
     raise idol.error.by_code(idol.error.ERROR_KLAB_ID_SERVICE_MAINTENANCE)
     # return KIDInfoResponse(auth_url=str(context.request.url))
 
@@ -87,7 +87,7 @@ async def handover_kidinfo(context: idol.SchoolIdolUserParams) -> KIDInfoRespons
 @idol.register("handover", "kidStatus")
 async def handover_kidstatus(context: idol.SchoolIdolUserParams) -> KIDStatusResponse:
     # TODO
-    util.stub("handover", "kidStatus", context.raw_request_data)
+    util.stub("handover", "kidStatus")
     return KIDStatusResponse(has_klab_id=False)
 
 

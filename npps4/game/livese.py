@@ -11,5 +11,5 @@ class LiveSEInfoResponse(pydantic.BaseModel):
 @idol.register("livese", "liveseInfo")
 async def livese_liveseinfo(context: idol.SchoolIdolUserParams) -> LiveSEInfoResponse:
     # TODO
-    util.stub("livese", "liveseInfo", context.raw_request_data)
+    util.stub("livese", "liveseInfo")
     return LiveSEInfoResponse(live_se_list=[1, 2, 3, 4, 99])

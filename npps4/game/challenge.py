@@ -1,7 +1,10 @@
 import pydantic
 
 from .. import idol
+from .. import idoltype
 from .. import util
+
+from typing import Annotated
 
 
 class ChallengeInfoDataBaseInfo(pydantic.BaseModel):
@@ -18,17 +21,13 @@ class ChallengeInfoDataStatus(pydantic.BaseModel):
     should_finalize: bool
 
 
-class ChallengeInfoData(pydantic.BaseModel):
-    base_info: ChallengeInfoDataBaseInfo
-    challenge_status: ChallengeInfoDataStatus
-
-
-class ChallengeInfoResponse(pydantic.RootModel):
-    root: ChallengeInfoData | idol.core.DummyModel
+class ChallengeInfoResponse(pydantic.BaseModel):
+    base_info: Annotated[ChallengeInfoDataBaseInfo | None, idoltype.ExcludeIfNone] = None
+    challenge_status: Annotated[ChallengeInfoDataStatus | None, idoltype.ExcludeIfNone] = None
 
 
 @idol.register("challenge", "challengeInfo")
 async def challenge_challengeinfo(context: idol.SchoolIdolUserParams) -> ChallengeInfoResponse:
     # TODO
-    util.stub("challenge", "challengeInfo", context.raw_request_data)
-    return ChallengeInfoResponse(idol.core.DummyModel())
+    util.stub("challenge", "challengeInfo")
+    return ChallengeInfoResponse()

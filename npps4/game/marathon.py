@@ -38,5 +38,5 @@ class MarathonInfoResponse(pydantic.RootModel):
 @idol.register("marathon", "marathonInfo")
 async def marathon_marathoninfo(context: idol.SchoolIdolUserParams) -> MarathonInfoResponse:
     # TODO
-    util.stub("marathon", "marathonInfo", context.raw_request_data)
+    util.stub("marathon", "marathonInfo")
     return MarathonInfoResponse([])

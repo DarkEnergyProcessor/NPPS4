@@ -133,7 +133,7 @@ class PaymentReceiptResponse(common.TimestampMixin):
 @idol.register("payment", "productList")
 async def payment_productlist(context: idol.SchoolIdolUserParams) -> PaymentProductListResponse:
     # TODO
-    util.stub("payment", "productList", context.raw_request_data)
+    util.stub("payment", "productList")
     return PaymentProductListResponse(
         restriction_info=PaymentRestrictionInfo(restricted=False),
         under_age_info=PaymentUnderAgeInfo(birth_set=False, has_limit=False, limit_amount=None, month_used=0),

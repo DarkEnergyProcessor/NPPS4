@@ -102,7 +102,7 @@ class NoticeUserGreetingHistoryResponse(common.TimestampMixin):
 @idol.register("notice", "noticeMarquee")
 async def notice_noticemarquee(context: idol.SchoolIdolUserParams) -> NoticeMarqueeResponse:
     # TODO
-    util.stub("notice", "noticeMarquee", context.raw_request_data)
+    util.stub("notice", "noticeMarquee")
     return NoticeMarqueeResponse(item_count=0, marquee_list=[])
 
 

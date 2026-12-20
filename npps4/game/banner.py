@@ -27,7 +27,7 @@ class BannerListResponse(pydantic.BaseModel):
 async def banner_bannerlist(context: idol.SchoolIdolUserParams) -> BannerListResponse:
     current_user = await user.get_current(context)
     # TODO
-    util.stub("banner", "bannerList", context.raw_request_data)
+    util.stub("banner", "bannerList")
 
     return BannerListResponse(
         time_limit=util.timestamp_to_datetime(2147483647),

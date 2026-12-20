@@ -306,5 +306,5 @@ STUB_DATA = {
 @idol.register("stamp", "stampInfo")
 async def stamp_stampinfo(context: idol.SchoolIdolUserParams) -> StampInfoResponse:
     # TODO
-    util.stub("stamp", "stampInfo", context.raw_request_data)
+    util.stub("stamp", "stampInfo")
     return StampInfoResponse.model_validate(STUB_DATA)

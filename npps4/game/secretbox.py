@@ -269,7 +269,7 @@ async def secretbox_gachapon(context: idol.SchoolIdolUserParams, request: Secret
 async def secretbox_showdetail(
     context: idol.SchoolIdolUserParams, request: SecretboxShowDetailRequest
 ) -> SecretboxShowDetailResponse:
-    util.stub("secretbox", "showDetail", context.raw_request_data)
+    util.stub("secretbox", "showDetail", request)
     try:
         secretbox_data = secretbox.get_secretbox_data(request.secret_box_id)
     except KeyError as e:

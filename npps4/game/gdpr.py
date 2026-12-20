@@ -11,5 +11,5 @@ class GDPRGetResponse(common.TimestampMixin):
 @idol.register("gdpr", "get")
 async def gdpr_get(context: idol.SchoolIdolUserParams) -> GDPRGetResponse:
     # TODO
-    util.stub("gdpr", "get", context.raw_request_data)
+    util.stub("gdpr", "get")
     return GDPRGetResponse(enable_gdpr=True, is_eea=False)

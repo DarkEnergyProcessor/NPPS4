@@ -18,4 +18,4 @@ class SelectLimitedBoxRequest(pydantic.BaseModel):
 
 # @idol.register("effortPoint", "selectLimitedBox")
 async def effort_point_select_limited_box(context: idol.SchoolIdolUserParams, request: SelectLimitedBoxRequest) -> None:
-    util.stub("effortPoint", "selectLimitedBox", context.raw_request_data)
+    util.stub("effortPoint", "selectLimitedBox", request)

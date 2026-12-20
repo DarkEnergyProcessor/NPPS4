@@ -1,5 +1,6 @@
 import pydantic
 
+from . import ad
 from .. import idol
 from .. import util
 from ..system import advanced
@@ -13,10 +14,9 @@ class BirthdayUserInfoResponse(pydantic.BaseModel):
     birth_day: int
 
 
-class UserInfoResponse(common.TimestampMixin):
+class UserInfoResponse(common.TimestampMixin, ad.AdChangeAdResponse):
     user: user.UserInfoData
     birth: BirthdayUserInfoResponse | None = None
-    ad_status: bool | None = None
 
 
 class ChangeNameRequest(pydantic.BaseModel):

@@ -577,7 +577,6 @@ async def unit_saleaccessory(
 
 @idol.register("unit", "favoriteAccessory")
 async def unit_favoriteaccessory(context: idol.SchoolIdolUserParams, request: UnitFavoriteAccessoryRequest) -> None:
-    util.stub("unit", "favoriteAccessory", context.raw_request_data)
     current_user = await user.get_current(context)
     accessory = await unit.get_accessory(context, request.accessory_owning_user_id)
     if accessory is None or accessory.user_id != current_user.id:

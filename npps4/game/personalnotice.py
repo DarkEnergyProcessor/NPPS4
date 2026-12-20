@@ -16,5 +16,5 @@ class PersonalNoticeGetResponse(pydantic.BaseModel):
 async def personalnotice_get(context: idol.SchoolIdolUserParams) -> PersonalNoticeGetResponse:
     # https://github.com/DarkEnergyProcessor/NPPS/blob/v3.1.x/modules/personalnotice/get.php
     # TODO
-    util.stub("personalnotice", "get", context.raw_request_data)
+    util.stub("personalnotice", "get")
     return PersonalNoticeGetResponse(has_notice=False, notice_id=0, type=0, title="", contents="")

@@ -30,5 +30,5 @@ class EventScenarioStatusResponse(pydantic.BaseModel):
 @idol.register("eventscenario", "status")
 async def eventscenario_status(context: idol.SchoolIdolUserParams) -> EventScenarioStatusResponse:
     # TODO
-    util.stub("eventscenario", "status", context.raw_request_data)
+    util.stub("eventscenario", "status")
     return EventScenarioStatusResponse(event_scenario_list=[])

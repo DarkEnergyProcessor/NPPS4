@@ -140,10 +140,6 @@ async def login_login(context: idol.SchoolIdolAuthParams, request: LoginRequest)
     loginkey = util.decrypt_aes(key, base64.b64decode(request.login_key))
     passwd = util.decrypt_aes(key, base64.b64decode(request.login_passwd))
 
-    # Log
-    util.log("Hello my key is", loginkey)
-    util.log("And my passwd is", passwd)
-
     # Find user
     u = await user.find_by_key(context, str(loginkey, "UTF-8"))
     if u is None or (not u.check_passwd(str(passwd, "UTF-8"))):
@@ -190,10 +186,6 @@ async def login_startup(context: idol.SchoolIdolAuthParams, request: LoginReques
     loginkey = util.decrypt_aes(key, base64.b64decode(request.login_key))
     passwd = util.decrypt_aes(key, base64.b64decode(request.login_passwd))
 
-    # Log
-    util.log("Hello my key is", loginkey)
-    util.log("And my passwd is", passwd)
-
     # Create user
     u = await user.create(context, str(loginkey, "UTF-8"), str(passwd, "UTF-8"))
     await session.invalidate_current(context)
@@ -203,7 +195,7 @@ async def login_startup(context: idol.SchoolIdolAuthParams, request: LoginReques
 @idol.register("login", "topInfo")
 async def login_topinfo(context: idol.SchoolIdolUserParams) -> TopInfoResponse:
     # TODO
-    util.stub("login", "topInfo", context.raw_request_data)
+    util.stub("login", "topInfo")
     current_user = await user.get_current(context)
     unread = await greet.count_unread(context, current_user)
     new_friends, incoming_requests, outgoing_requests = await friend.count_friend_notifications(context, current_user)
@@ -235,7 +227,7 @@ async def login_topinfo(context: idol.SchoolIdolUserParams) -> TopInfoResponse:
 async def login_topinfoonce(context: idol.SchoolIdolUserParams) -> TopInfoOnceResponse:
     current_user = await user.get_current(context)
     # TODO
-    util.stub("login", "topInfoOnce", context.raw_request_data)
+    util.stub("login", "topInfoOnce")
     return TopInfoOnceResponse(
         new_achievement_cnt=0,
         unaccomplished_achievement_cnt=await achievement.get_achievement_count(context, current_user, False),
