@@ -66,7 +66,10 @@ def get() -> ServerData:
                 else:
                     override = yaml.safe_load(override_text)
                     if override is not None:
-                        merger.merge(serialized_data, merger.SerializedServerDataDiff.model_validate(override))
+                        override_data = merger.SerializedServerDataDiff.model_validate(
+                            override, by_alias=True, by_name=False
+                        )
+                        merger.merge(serialized_data, override_data)
 
             new_server_data = ServerData(
                 json_schema_link=serialized_data.json_schema_link,

@@ -101,6 +101,8 @@ class SerialCodeHashed(pydantic.BaseModel):
 
 
 class SerialCodeUsageLimit(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(validate_by_name=True)
+
     id: Annotated[str, pydantic.Field(description="Unique ID to identify serial code usage limit")]
     global_: Annotated[
         bool, pydantic.Field(alias="global", description="Is the usage limit shared across all players?")
