@@ -1,20 +1,21 @@
 import base64
 
+import fastapi
+import pydantic
+
 from .. import idol
 from .. import util
 from ..db import main
+from ..idol import cache
+from ..idol import error
+from ..idol import session
 from ..system import achievement
 from ..system import common
+from ..system import friend
 from ..system import greet
 from ..system import reward
 from ..system import unit
 from ..system import user
-from ..idol import cache
-from ..idol import error
-from ..idol import session
-
-import fastapi
-import pydantic
 
 
 class LoginRequest(pydantic.BaseModel):
@@ -205,18 +206,19 @@ async def login_topinfo(context: idol.SchoolIdolUserParams) -> TopInfoResponse:
     util.stub("login", "topInfo", context.raw_request_data)
     current_user = await user.get_current(context)
     unread = await greet.count_unread(context, current_user)
+    new_friends, incoming_requests, outgoing_requests = await friend.count_friend_notifications(context, current_user)
     return TopInfoResponse(
         friend_action_cnt=unread,
         friend_greet_cnt=unread,
-        friend_variety_cnt=0,
-        friend_new_cnt=0,
+        friend_variety_cnt=0,  # TODO: Implement friend activity
+        friend_new_cnt=new_friends,
         present_cnt=await reward.count_presentbox(context, current_user),
         secret_box_badge_flag=False,
         server_datetime=util.timestamp_to_datetime(),
         notice_friend_datetime=util.timestamp_to_datetime(86400),
         notice_mail_datetime=util.timestamp_to_datetime(86400),
-        friends_approval_wait_cnt=0,
-        friends_request_cnt=0,
+        friends_approval_wait_cnt=outgoing_requests,
+        friends_request_cnt=incoming_requests,
         is_today_birthday=False,
         license_info=LicenseInfo(license_list=[], licensed_info=[], expired_info=[], badge_flag=False),
         using_buff_info=[],

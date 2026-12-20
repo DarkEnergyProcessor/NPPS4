@@ -118,6 +118,44 @@ async def prune_new_friends_mark(
         )
 
 
+def _friend_list_query(current_user: main.User, filter_type: FriendQueryType):
+    outgoing = sqlalchemy.select(main.Friends.accepter_id).where(main.Friends.requester_id == current_user.id)
+    incoming = sqlalchemy.select(main.Friends.requester_id).where(main.Friends.accepter_id == current_user.id)
+    if filter_type == FriendQueryType.FRIEND:
+        other_ids = outgoing.where(main.Friends.accepted).union(incoming.where(main.Friends.accepted))
+    elif filter_type == FriendQueryType.PENDING:
+        other_ids = outgoing.where(~main.Friends.accepted)
+    else:
+        other_ids = incoming.where(~main.Friends.accepted)
+
+    has_center = (
+        sqlalchemy.select(main.Unit.id)
+        .where(main.Unit.id == main.User.center_unit_owning_user_id, main.Unit.user_id == main.User.id)
+        .correlate(main.User)
+        .exists()
+    )
+    return sqlalchemy.select(main.User).where(main.User.id.in_(other_ids), has_center)
+
+
+async def count_friend_notifications(
+    context: idol.BasicSchoolIdolContext, /, current_user: main.User
+) -> tuple[int, int, int]:
+    """Return the counts of new friends, incoming requests, and outgoing requests."""
+    new_friend_ids = sqlalchemy.select(main.NewFriends.accepter_id).where(
+        main.NewFriends.requester_id == current_user.id
+    )
+    new_friends = _friend_list_query(current_user, FriendQueryType.FRIEND).where(main.User.id.in_(new_friend_ids))
+    incoming = _friend_list_query(current_user, FriendQueryType.APPROVAL_WAIT)
+    outgoing = _friend_list_query(current_user, FriendQueryType.PENDING)
+    counts = sqlalchemy.select(
+        sqlalchemy.select(sqlalchemy.func.count()).select_from(new_friends.subquery()).scalar_subquery(),
+        sqlalchemy.select(sqlalchemy.func.count()).select_from(incoming.subquery()).scalar_subquery(),
+        sqlalchemy.select(sqlalchemy.func.count()).select_from(outgoing.subquery()).scalar_subquery(),
+    )
+    new_count, incoming_count, outgoing_count = (await context.db.main.execute(counts)).one()
+    return new_count, incoming_count, outgoing_count
+
+
 async def get_friends(
     context: idol.BasicSchoolIdolContext,
     /,
@@ -138,22 +176,7 @@ async def get_friends(
     if page < 0 or (max_pages is not None and max_pages < 1):
         raise ValueError("page must be nonnegative and page size must be positive")
 
-    outgoing = sqlalchemy.select(main.Friends.accepter_id).where(main.Friends.requester_id == current_user.id)
-    incoming = sqlalchemy.select(main.Friends.requester_id).where(main.Friends.accepter_id == current_user.id)
-    if filter_type == FriendQueryType.FRIEND:
-        other_ids = outgoing.where(main.Friends.accepted).union(incoming.where(main.Friends.accepted))
-    elif filter_type == FriendQueryType.PENDING:
-        other_ids = outgoing.where(~main.Friends.accepted)
-    else:
-        other_ids = incoming.where(~main.Friends.accepted)
-
-    has_center = (
-        sqlalchemy.select(main.Unit.id)
-        .where(main.Unit.id == main.User.center_unit_owning_user_id, main.Unit.user_id == main.User.id)
-        .correlate(main.User)
-        .exists()
-    )
-    query = sqlalchemy.select(main.User).where(main.User.id.in_(other_ids), has_center)
+    query = _friend_list_query(current_user, filter_type)
     offset = page * max_pages if max_pages is not None else 0
     descending = sort_type in DESCENDING
 
