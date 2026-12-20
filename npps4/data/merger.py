@@ -194,6 +194,7 @@ def _merge_secretbox_rarities(box: SecretboxDataDiff, existing: schema.Secretbox
         unknown = (change.rarity_rates.keys() | change.rarity_pools.keys()) - set(names)
         if unknown:
             raise ValueError(f"secretbox '{box.id_string}' has unknown rarities: {sorted(unknown)}")
+
         rates = [change.rarity_rates.get(name, rate) for name, rate in zip(names, rates)]
         pools = pools.copy()
         for index, name in enumerate(names):

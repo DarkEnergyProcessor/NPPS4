@@ -3,13 +3,21 @@ import pathlib
 
 import yaml
 
-from . import baseline
 from . import merger
 from . import schema
 from .. import util
 from ..system import item_model
 
-from typing import Callable
+from typing import Callable, ClassVar, TYPE_CHECKING
+
+# This import is last to reduce lag when editing this file in VS Code.
+if TYPE_CHECKING:
+
+    class baseline:
+        server_data: ClassVar[schema.SerializedServerData]
+
+else:
+    from . import baseline
 
 
 @dataclasses.dataclass
@@ -40,7 +48,24 @@ def ensure_no_conflict[T: schema.HasIDString, E: Exception](
     return items
 
 
-server_data: ServerData | None = None
+def _load_serverdata(serialized_data: schema.SerializedServerData):
+    return ServerData(
+        json_schema_link=serialized_data.json_schema_link,
+        badwords=serialized_data.badwords,
+        achievement_reward=dict((k.achievement_id, k.rewards) for k in serialized_data.achievement_reward),
+        live_unit_drop_chance=serialized_data.live_unit_drop_chance,
+        common_live_unit_drops=serialized_data.common_live_unit_drops,
+        live_specific_live_unit_drops=dict(
+            (d.live_setting_id, d.drops) for d in serialized_data.live_specific_live_unit_drops
+        ),
+        live_effort_drops=dict((d.live_effort_point_box_spec_id, d.drops) for d in serialized_data.live_effort_drops),
+        secretbox_data={sb.secretbox_id: sb for sb in ensure_no_conflict(serialized_data.secretbox_data)},
+        serial_codes=serialized_data.serial_codes,
+        sticker_shop=ensure_no_conflict(serialized_data.sticker_shop),
+    )
+
+
+server_data: ServerData = _load_serverdata(baseline.server_data.model_copy(deep=True))
 _last_override_mtime: int | None = None
 
 
@@ -55,7 +80,7 @@ def get() -> ServerData:
     except FileNotFoundError:
         override_mtime = None
 
-    if server_data is None or override_mtime != _last_override_mtime:
+    if override_mtime != _last_override_mtime:
         try:
             serialized_data = baseline.server_data.model_copy(deep=True)
             if override_mtime is not None:
@@ -71,27 +96,12 @@ def get() -> ServerData:
                         )
                         merger.merge(serialized_data, override_data)
 
-            new_server_data = ServerData(
-                json_schema_link=serialized_data.json_schema_link,
-                badwords=serialized_data.badwords,
-                achievement_reward=dict((k.achievement_id, k.rewards) for k in serialized_data.achievement_reward),
-                live_unit_drop_chance=serialized_data.live_unit_drop_chance,
-                common_live_unit_drops=serialized_data.common_live_unit_drops,
-                live_specific_live_unit_drops=dict(
-                    (d.live_setting_id, d.drops) for d in serialized_data.live_specific_live_unit_drops
-                ),
-                live_effort_drops=dict(
-                    (d.live_effort_point_box_spec_id, d.drops) for d in serialized_data.live_effort_drops
-                ),
-                secretbox_data={sb.secretbox_id: sb for sb in ensure_no_conflict(serialized_data.secretbox_data)},
-                serial_codes=serialized_data.serial_codes,
-                sticker_shop=ensure_no_conflict(serialized_data.sticker_shop),
-            )
+            for sb in serialized_data.secretbox_data:
+                print(sb.id_string, sb._internal_id)
+            new_server_data = _load_serverdata(serialized_data)
             server_data = new_server_data
             _last_override_mtime = override_mtime
         except Exception as e:
-            if server_data is None:
-                raise
-            util.log("Cannot load new data, using old data for now", util.logging.ERROR, e)
+            util.log("Cannot load new data, using old data for now", severity=util.logging.ERROR, e=e)
 
     return server_data

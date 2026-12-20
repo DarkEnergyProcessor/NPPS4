@@ -218,4 +218,4 @@ def search[T, U](objlist: collections.abc.Sequence[T], filter: Callable[[T], boo
     for i, obj in enumerate(objlist):
         if filter(obj):
             return i
-    return -1
+    return fallback
