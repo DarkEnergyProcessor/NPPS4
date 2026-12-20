@@ -237,6 +237,28 @@ async def get_goal_list_by_live_difficulty_id(context: idol.BasicSchoolIdolConte
     return list(result.scalars())
 
 
+@common.context_cacheable("live_goal_reward_common")
+async def get_common_goal_list(context: idol.BasicSchoolIdolContext, criterion: tuple[const.LIVE_TYPE, int], /):
+    q = sqlalchemy.select(live.LiveGoalRewardCommon).where(
+        live.LiveGoalRewardCommon.live_type == criterion[0],
+        live.LiveGoalRewardCommon.difficulty == criterion[1],
+    )
+    result_by_goal_type: dict[const.LIVE_GOAL_TYPE, list[live.LiveGoalRewardCommon]] = {}
+
+    for common_goal in await context.db.live.scalars(q):
+        if common_goal.live_goal_type not in result_by_goal_type:
+            result_by_goal_type[common_goal.live_goal_type] = []
+        result_by_goal_type[common_goal.live_goal_type].append(common_goal)
+
+    def sorter(k: live.LiveGoalRewardCommon):
+        return k.rank
+
+    for v in result_by_goal_type.values():
+        v.sort(key=sorter)
+
+    return result_by_goal_type
+
+
 MAX_INT = 2147483647
 
 
@@ -285,6 +307,30 @@ def get_live_ranks(live_info: live.CommonLive, live_setting: live.LiveSetting, s
     return score_rank, combo_rank, clear_rank
 
 
+def compute_common_goal_id(live_difficulty_id: int, live_goal_type: const.LIVE_GOAL_TYPE, rank: int):
+    return live_difficulty_id * 10000 + int(live_goal_type) * 10 + rank
+
+
+def extract_common_goal_id(common_goal_id: int):
+    live_difficulty_id = common_goal_id // 10000
+    live_goal_type = const.LIVE_GOAL_TYPE((common_goal_id // 10) % 10)
+    rank = common_goal_id % 10
+    return live_difficulty_id, live_goal_type, rank
+
+
+async def get_common_goal_live_type(
+    context: idol.BasicSchoolIdolContext, live_difficulty_id: int, live_setting: live.LiveSetting, /
+) -> const.LIVE_TYPE:
+    # These values are specific to live_goal_reward_common_m.
+    if live_setting.ac_flag == 1:
+        return const.LIVE_TYPE.MARATHON
+
+    q = sqlalchemy.select(live.SpecialLiveRotation.live_difficulty_id).where(
+        live.SpecialLiveRotation.live_difficulty_id == live_difficulty_id
+    )
+    return const.LIVE_TYPE.SPECIAL if await context.db.live.scalar(q) is not None else const.LIVE_TYPE.NORMAL
+
+
 async def get_achieved_goal_id_list(context: idol.BasicSchoolIdolContext, clear_info: main.LiveClear):
     live_info = await get_live_info_table(context, clear_info.live_difficulty_id)
     result: list[int] = []
@@ -293,44 +339,100 @@ async def get_achieved_goal_id_list(context: idol.BasicSchoolIdolContext, clear_
         if live_setting is not None:
             # Sort out the goal rewards
             goal_list = await get_goal_list_by_live_difficulty_id(context, clear_info.live_difficulty_id)
-            goal_list_by_type = dict(
-                (
-                    i,
-                    sorted(
-                        filter(lambda g: g.live_goal_type == i, goal_list),
-                        key=lambda g: g.rank,
-                    ),
+
+            if len(goal_list) == 0:
+                live_type = await get_common_goal_live_type(context, clear_info.live_difficulty_id, live_setting)
+                common_goal_list = await get_common_goal_list(context, (live_type, live_setting.difficulty))
+                score_rank, combo_rank, clear_rank = get_live_ranks(
+                    live_info, live_setting, clear_info.hi_score, clear_info.hi_combo_cnt, clear_info.clear_cnt
                 )
-                for i in const.LIVE_GOAL_TYPE
-            )
-            score_rank, combo_rank, clear_rank = get_live_ranks(
-                live_info, live_setting, clear_info.hi_score, clear_info.hi_combo_cnt, clear_info.clear_cnt
-            )
-            result.extend(
-                g.live_goal_reward_id for g in goal_list_by_type[const.LIVE_GOAL_TYPE.SCORE] if score_rank <= g.rank
-            )
-            result.extend(
-                g.live_goal_reward_id for g in goal_list_by_type[const.LIVE_GOAL_TYPE.COMBO] if combo_rank <= g.rank
-            )
-            result.extend(
-                g.live_goal_reward_id for g in goal_list_by_type[const.LIVE_GOAL_TYPE.CLEAR] if clear_rank <= g.rank
-            )
+                result.extend(
+                    compute_common_goal_id(clear_info.live_difficulty_id, const.LIVE_GOAL_TYPE.SCORE, g.rank)
+                    for g in common_goal_list.get(const.LIVE_GOAL_TYPE.SCORE, ())
+                    if score_rank <= g.rank
+                )
+                result.extend(
+                    compute_common_goal_id(clear_info.live_difficulty_id, const.LIVE_GOAL_TYPE.COMBO, g.rank)
+                    for g in common_goal_list.get(const.LIVE_GOAL_TYPE.COMBO, ())
+                    if combo_rank <= g.rank
+                )
+                result.extend(
+                    compute_common_goal_id(clear_info.live_difficulty_id, const.LIVE_GOAL_TYPE.CLEAR, g.rank)
+                    for g in common_goal_list.get(const.LIVE_GOAL_TYPE.CLEAR, ())
+                    if clear_rank <= g.rank
+                )
+            else:
+                goal_list_by_type = dict(
+                    (
+                        i,
+                        sorted(
+                            filter(lambda g: g.live_goal_type == i, goal_list),
+                            key=lambda g: g.rank,
+                        ),
+                    )
+                    for i in const.LIVE_GOAL_TYPE
+                )
+                score_rank, combo_rank, clear_rank = get_live_ranks(
+                    live_info, live_setting, clear_info.hi_score, clear_info.hi_combo_cnt, clear_info.clear_cnt
+                )
+                result.extend(
+                    g.live_goal_reward_id for g in goal_list_by_type[const.LIVE_GOAL_TYPE.SCORE] if score_rank <= g.rank
+                )
+                result.extend(
+                    g.live_goal_reward_id for g in goal_list_by_type[const.LIVE_GOAL_TYPE.COMBO] if combo_rank <= g.rank
+                )
+                result.extend(
+                    g.live_goal_reward_id for g in goal_list_by_type[const.LIVE_GOAL_TYPE.CLEAR] if clear_rank <= g.rank
+                )
 
     return result
 
 
 async def get_goal_rewards(context: idol.BasicSchoolIdolContext, goal_ids: list[int]):
+    goal_list_set = set(goal_ids)
+
     q = sqlalchemy.select(live.LiveGoalReward).where(live.LiveGoalReward.live_goal_reward_id.in_(goal_ids))
-    result = await context.db.live.execute(q)
+    live_goal_rewards = list(await context.db.live.scalars(q))
+    live_goal_id_set = set(lg.live_goal_reward_id for lg in live_goal_rewards)
+    live_common_goal_id_set = goal_list_set - live_goal_id_set
+
+    rewards: list[live.LiveGoalReward | live.LiveGoalRewardCommon] = list(live_goal_rewards)
+
+    common_goal_by_live_difficulty_id: dict[int, list[tuple[const.LIVE_GOAL_TYPE, int]]] = {}
+    for common_goal_id in live_common_goal_id_set:
+        try:
+            live_difficulty_id, live_goal_type, rank = extract_common_goal_id(common_goal_id)
+        except ValueError:
+            continue
+
+        if live_difficulty_id not in common_goal_by_live_difficulty_id:
+            common_goal_by_live_difficulty_id[live_difficulty_id] = []
+
+        common_goal_by_live_difficulty_id[live_difficulty_id].append((live_goal_type, rank))
+
+    for live_difficulty_id, common_goal_list in common_goal_by_live_difficulty_id.items():
+        live_info = await get_live_info_table(context, live_difficulty_id)
+        if live_info is None:
+            continue
+
+        live_setting = await get_live_setting(context, live_info.live_setting_id)
+        if live_setting is None:
+            continue
+
+        live_type = await get_common_goal_live_type(context, live_difficulty_id, live_setting)
+        common_goals = await get_common_goal_list(context, (live_type, live_setting.difficulty))
+        for goal_type, rank in common_goal_list:
+            rewards.extend(goal for goal in common_goals.get(goal_type, ()) if goal.rank == rank)
+
     return [
         item.item_model.Item(
-            add_type=k.add_type,
-            item_id=k.item_id,
-            amount=k.amount,
-            item_category_id=k.item_category_id or 0,
+            add_type=reward.add_type,
+            item_id=reward.item_id,
+            amount=reward.amount,
+            item_category_id=reward.item_category_id or 0,
             reward_box_flag=False,
         )
-        for k in result.scalars()
+        for reward in rewards
     ]
 
 
