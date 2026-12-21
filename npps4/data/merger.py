@@ -193,8 +193,57 @@ class SerializedServerDataDiff(pydantic.BaseModel):
     """
     List of live rotation groups to add, update, or remove.
 
-    If the given serial code doesn't exist but given 'mode' other than remove, it act as new entries added.
+    An update for a new group requires a complete schedule and difficulty IDs.
     """
+
+
+def _merge_live_rotation(change: LiveRotationDiff, existing: schema.LiveRotation | None):
+    schedule = existing.schedule if existing is not None else None
+    update = change.schedule
+
+    if isinstance(update, LiveRotationSchedulePeriodicDiff):
+        start_day = update.start_day
+        period = update.period
+
+        if isinstance(schedule, schema.LiveRotationSchedulePeriodic):
+            if start_day is None:
+                start_day = schedule.start_day
+            if period is None:
+                period = schedule.period
+
+        if start_day is None or period is None or period <= 0:
+            raise ValueError(f"live rotation '{change.id_string}' requires a start_day and a positive period")
+
+        schedule = schema.LiveRotationSchedulePeriodic(start_day=start_day, period=period)
+    elif isinstance(update, LiveRotationScheduleRangeUpdate):
+        if update.mode == "add" and isinstance(schedule, schema.LiveRotationSchedulePeriodic):
+            raise ValueError(f"live rotation '{change.id_string}' requires 'replace' to switch to a range schedule")
+
+        if any(window.end_time is not None and window.start_time >= window.end_time for window in update.schedule):
+            raise ValueError(f"live rotation '{change.id_string}' requires start_time before end_time")
+
+        if update.mode == "add" and isinstance(schedule, list):
+            schedule = [*schedule, *update.schedule]
+        else:
+            schedule = update.schedule.copy()
+
+    if schedule is None or schedule == []:
+        raise ValueError(f"live rotation '{change.id_string}' requires a schedule")
+
+    if isinstance(change.live_difficulty_ids, set):
+        difficulty_ids = change.live_difficulty_ids
+    else:
+        difficulty_ids = set(existing.live_difficulty_ids) if existing is not None else set()
+        id_update = change.live_difficulty_ids.normalized()
+        difficulty_ids.difference_update(id_update.remove)
+        difficulty_ids.update(id_update.add)
+
+    if not difficulty_ids:
+        raise ValueError(f"live rotation '{change.id_string}' requires at least one live difficulty ID")
+
+    return schema.LiveRotation(
+        id_string=change.id_string, schedule=schedule, live_difficulty_ids=sorted(difficulty_ids)
+    )
 
 
 def _required_secretbox_value[T](value: T | None, fallback: T | None, field: str) -> T:
@@ -456,5 +505,13 @@ def merge(svdata: schema.SerializedServerData, diff: SerializedServerDataDiff) -
             svdata.serial_codes.append(change)
         else:
             svdata.serial_codes[index] = change
+
+    rotations = {rotation.id_string: rotation for rotation in svdata.live_rotation}
+    for change in diff.live_rotation:
+        if change.mode == "remove":
+            rotations.pop(change.id_string, None)
+        else:
+            rotations[change.id_string] = _merge_live_rotation(change, rotations.get(change.id_string))
+    svdata.live_rotation = list(rotations.values())
 
     return svdata
