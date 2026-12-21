@@ -1,6 +1,7 @@
 Null-Pointer Private Server: Revisited
 =====
 
+[![NPPS4](https://img.shields.io/github/v/release/DarkEnergyProcessor/NPPS4?label=Version)](https://github.com/DarkEnergyProcessor/NPPS4/releases/latest)
 [![Python: 3.14](https://img.shields.io/badge/Python-3.14-blue)](https://www.python.org/)
 [![Static Type Checker: Pyright](https://img.shields.io/badge/Static%20Type%20Checker-Pyright-CEB98F)](https://github.com/microsoft/pyright)
 [![Code Style: black](https://img.shields.io/badge/Code%20Style-black-000000.svg)](https://github.com/psf/black)
