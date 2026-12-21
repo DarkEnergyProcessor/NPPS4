@@ -2,6 +2,7 @@ from . import schema
 from .server_data_baseline import achievement_reward
 from .server_data_baseline import common_live_unit_drops
 from .server_data_baseline import live_effort_drops
+from .server_data_baseline import live_rotation
 from .server_data_baseline import live_specific_live_unit_drops
 from .server_data_baseline import secretbox_data
 from .server_data_baseline import serial_codes
@@ -17,5 +18,5 @@ server_data = schema.SerializedServerData(
     secretbox_data=secretbox_data.secretbox_data,
     serial_codes=serial_codes.serial_codes,
     sticker_shop=sticker_shop.sticker_shop,
-    live_rotation=[],
+    live_rotation=live_rotation.live_rotation,
 )
