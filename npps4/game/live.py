@@ -7,6 +7,7 @@ import pydantic
 
 from .. import const
 from .. import idol
+from .. import idoltype
 from .. import util
 from ..config import config
 from ..db import game_mater
@@ -28,7 +29,7 @@ from ..system import unit
 from ..system import unit_model
 from ..system import user
 
-from typing import Any
+from typing import Any, Annotated
 
 
 class EventInfo(pydantic.BaseModel):
@@ -47,7 +48,7 @@ class EventInfo(pydantic.BaseModel):
 class LimitedLive(pydantic.BaseModel):
     live_difficulty_id: int
     start_date: str
-    end_date: str
+    end_date: Annotated[str | None, idoltype.ExcludeIfNone]
     is_random: bool
 
 
@@ -361,19 +362,18 @@ async def live_livestatus(context: idol.SchoolIdolUserParams) -> LiveStatusRespo
 
 @idol.register("live", "schedule")
 async def live_schedule(context: idol.SchoolIdolUserParams) -> LiveScheduleResponse:
-    ts = util.time()
-    special_live_rotation = await live.get_special_live_rotation_difficulty_id(context)
+    schedules = await live.get_limited_live_schedules(context)
 
     return LiveScheduleResponse(
         event_list=[],
         live_list=[
             LimitedLive(
                 live_difficulty_id=live_difficulty_id,
-                start_date=util.timestamp_to_datetime(util.get_next_day_timestamp(ts, ndays=0)),
-                end_date=util.timestamp_to_datetime(util.get_next_day_timestamp(ts)),
+                start_date=util.timestamp_to_datetime(window.start_time),
+                end_date=util.timestamp_to_datetime(window.end_time) if window.end_time is not None else None,
                 is_random=False,  # TODO
             )
-            for live_difficulty_id in special_live_rotation.values()
+            for live_difficulty_id, window in schedules.items()
         ],
         limited_bonus_list=[],
         limited_bonus_common_list=[],

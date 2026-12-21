@@ -1,5 +1,6 @@
 import binascii
 import collections.abc
+import dataclasses
 import gzip
 import hashlib
 import json
@@ -11,14 +12,22 @@ from . import common
 from . import item
 from . import live_model
 from .. import const
+from .. import data
 from .. import db
 from .. import idol
 from .. import util
 from ..config import config
+from ..data import schema
 from ..db import main
 from ..db import live
 
 from typing import Any, Literal, cast, overload
+
+
+@dataclasses.dataclass(kw_only=True)
+class LimitedLiveSchedule:
+    start_time: int
+    end_time: int | None
 
 
 async def unlock_normal_live(context: idol.BasicSchoolIdolContext, user: main.User, live_track_id: int):
@@ -518,10 +527,12 @@ async def get_special_live_rotation_time_modulo(context: idol.BasicSchoolIdolCon
     return rotation_group_time
 
 
-async def get_special_live_rotation_difficulty_id(context: idol.BasicSchoolIdolContext, /):
+async def get_special_live_rotation_difficulty_id(
+    context: idol.BasicSchoolIdolContext, /, timestamp: int | None = None
+):
     rotation_group_time = await get_special_live_rotation_time_modulo(context)
     result: dict[int, int] = {}
-    current_day = util.get_days_since_unix()
+    current_day = util.get_days_since_unix(timestamp)
 
     for group_id, live_list in rotation_group_time.items():
         cycle_length = len(live_list)
@@ -542,11 +553,58 @@ async def get_special_live_rotation_difficulty_id(context: idol.BasicSchoolIdolC
     return result
 
 
+async def get_limited_live_schedules(
+    context: idol.BasicSchoolIdolContext, /, timestamp: int | None = None
+) -> dict[int, LimitedLiveSchedule]:
+    if timestamp is None:
+        timestamp = util.time()
+
+    current_day = util.get_days_since_unix(timestamp)
+    daily_window = LimitedLiveSchedule(
+        start_time=util.get_next_day_timestamp(timestamp, ndays=0),
+        end_time=util.get_next_day_timestamp(timestamp),
+    )
+    rotation = await get_special_live_rotation_difficulty_id(context, timestamp)
+    schedules = dict.fromkeys(rotation.values(), daily_window)
+
+    for group in data.get().live_rotation:
+        schedule = group.schedule
+        if isinstance(schedule, schema.LiveRotationSchedulePeriodic):
+            days_since_start = current_day - schedule.start_day
+            windows = [daily_window] if days_since_start >= 0 and days_since_start % schedule.period == 0 else []
+        else:
+            windows = schedule
+
+        for window in windows:
+            if timestamp < window.start_time or (window.end_time is not None and timestamp >= window.end_time):
+                continue
+
+            for difficulty_id in group.live_difficulty_ids:
+                existing = schedules.get(difficulty_id)
+                if existing is None:
+                    schedules[difficulty_id] = LimitedLiveSchedule(
+                        start_time=window.start_time, end_time=window.end_time
+                    )
+                    continue
+
+                # Both windows are active, so their union is a single window.
+                schedules[difficulty_id] = LimitedLiveSchedule(
+                    start_time=min(existing.start_time, window.start_time),
+                    end_time=(
+                        max(existing.end_time, window.end_time)
+                        if existing.end_time is not None and window.end_time is not None
+                        else None
+                    ),
+                )
+
+    return schedules
+
+
 async def get_special_live_status(context: idol.BasicSchoolIdolContext, /, user: main.User):
     result: list[live_model.LiveStatus] = []
-    today_b_side_rotation = await get_special_live_rotation_difficulty_id(context)
+    schedules = await get_limited_live_schedules(context)
 
-    for live_difficulty_id in today_b_side_rotation.values():
+    for live_difficulty_id in schedules:
         live_clear = await get_live_clear_data(context, user, live_difficulty_id)
         result.append(await live_status_from_live_clear(context, live_difficulty_id, live_clear))
 
