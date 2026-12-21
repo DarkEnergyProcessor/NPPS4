@@ -134,7 +134,6 @@ class CommonItemData(pydantic.BaseModel):
 
 
 class AccountData(pydantic.BaseModel):
-    costume: list[unit_model.CostumeInfo] = pydantic.Field(default_factory=list)
     user: UserData
     background: list[int]
     award: list[int]
@@ -157,6 +156,7 @@ class AccountData(pydantic.BaseModel):
     exchange: list[CommonItemData]  # id = exchange_point_id
     accessory: list[AccessoryData] = pydantic.Field(default_factory=list)
     album: list[AlbumData] = pydantic.Field(default_factory=list)
+    costume: list[unit_model.CostumeInfo] = pydantic.Field(default_factory=list)
 
 
 class BadSignature(RuntimeError):

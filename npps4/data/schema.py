@@ -5,7 +5,6 @@ import Crypto.Cipher.AES
 import Crypto.Hash.SHA256
 import Crypto.Protocol.KDF
 import pydantic
-import pydantic.json_schema
 
 from .. import const
 from .. import util
@@ -226,10 +225,28 @@ class StickerShop(item_model.BaseItem, HasIDString):
         return self._internal_id
 
 
+class LiveRotationSchedulePeriodic(pydantic.BaseModel):
+    """This live show will come in rotation with periodic days."""
+
+    start_day: int
+    """Days since January 1st 1970 used for baseline rotation."""
+    period: int
+    """Period of this song coming again (e.g. 7 means every 7 days)."""
+
+
+class LiveRotationScheduleRange(pydantic.BaseModel):
+    start_time: int
+    """Unix timestamp when this song should show up. Timestamp relative to JST."""
+    end_time: int | None = None
+    """Unix timestamp when this song should be hidden again. Timestamp relative to JST."""
+
+
+class LiveRotation(HasIDString):
+    schedule: LiveRotationSchedulePeriodic | list[LiveRotationScheduleRange]
+    live_difficulty_ids: list[int]
+
+
 class SerializedServerData(pydantic.BaseModel):
-    json_schema_link: pydantic.json_schema.SkipJsonSchema[str | None] = pydantic.Field(
-        default=None, validation_alias="$schema", serialization_alias="$schema"
-    )
     badwords: set[str]
     achievement_reward: list[AchievementReward]
     live_unit_drop_chance: LiveUnitDropChance
@@ -239,3 +256,4 @@ class SerializedServerData(pydantic.BaseModel):
     secretbox_data: list[SecretboxData]
     serial_codes: list[SerialCode]
     sticker_shop: list[StickerShop]
+    live_rotation: list[LiveRotation]

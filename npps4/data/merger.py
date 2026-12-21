@@ -68,7 +68,7 @@ class SecretboxDataDiff(pydantic.BaseModel):
     """If mode is 'update' and the 'id_string' doesn't exist, it's treated as add"""
     name: str | None = None
     name_en: str | None = None
-    """If absent, not changed. If set to null, override."""
+    """If absent, not changed. If set to null explicitly, override."""
     member_category: int | None = None
     secretbox_type: const.SECRETBOX_LAYOUT_TYPE | None = None
     parcel_type: int | None = None  # 1 for regular, 2 for honor
@@ -118,6 +118,27 @@ class SerialCodeRemove(pydantic.BaseModel):
     serial_code: str | schema.SerialCodeHashed
 
 
+class LiveRotationSchedulePeriodicDiff(pydantic.BaseModel):
+    """This live show will come in rotation with periodic days."""
+
+    start_day: int | None = None
+    """Days since January 1st 1970 used for baseline rotation."""
+    period: int | None = None
+    """Period of this song coming again (e.g. 7 means every 7 days)."""
+
+
+class LiveRotationScheduleRangeUpdate(pydantic.BaseModel):
+    mode: Literal["add", "replace"]
+    schedule: list[schema.LiveRotationScheduleRange]
+
+
+class LiveRotationDiff(pydantic.BaseModel):
+    id_string: str
+    mode: Literal["update", "remove"] = "update"
+    schedule: LiveRotationSchedulePeriodicDiff | LiveRotationScheduleRangeUpdate | None = None
+    live_difficulty_ids: SetDiff[int] = pydantic.Field(default_factory=AddOrRemove[int])
+
+
 class SerializedServerDataDiff(pydantic.BaseModel):
     badwords: SetDiff[str] = pydantic.Field(default_factory=AddOrRemove[str])
     """
@@ -164,6 +185,13 @@ class SerializedServerDataDiff(pydantic.BaseModel):
     serial_codes: list[SerialCodeRemove | schema.SerialCode] = pydantic.Field(default_factory=list)
     """
     List of serial codes to add, update, or remove.
+
+    If the given serial code doesn't exist but given 'mode' other than remove, it act as new entries added.
+    """
+
+    live_rotation: list[LiveRotationDiff] = pydantic.Field(default_factory=list)
+    """
+    List of live rotation groups to add, update, or remove.
 
     If the given serial code doesn't exist but given 'mode' other than remove, it act as new entries added.
     """

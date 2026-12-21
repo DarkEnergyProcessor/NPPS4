@@ -326,6 +326,127 @@
 			"title": "LiveEffortRewardDropsDiff",
 			"type": "object"
 		},
+		"LiveRotationDiff": {
+			"properties": {
+				"id_string": {
+					"title": "Id String",
+					"type": "string"
+				},
+				"mode": {
+					"default": "update",
+					"enum": [
+						"update",
+						"remove"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"schedule": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/LiveRotationSchedulePeriodicDiff"
+						},
+						{
+							"$ref": "#/$defs/LiveRotationScheduleRangeUpdate"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Schedule"
+				},
+				"live_difficulty_ids": {
+					"$ref": "#/$defs/SetDiff_int_"
+				}
+			},
+			"required": [
+				"id_string"
+			],
+			"title": "LiveRotationDiff",
+			"type": "object"
+		},
+		"LiveRotationSchedulePeriodicDiff": {
+			"description": "This live show will come in rotation with periodic days.",
+			"properties": {
+				"start_day": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Start Day"
+				},
+				"period": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Period"
+				}
+			},
+			"title": "LiveRotationSchedulePeriodicDiff",
+			"type": "object"
+		},
+		"LiveRotationScheduleRange": {
+			"properties": {
+				"start_time": {
+					"title": "Start Time",
+					"type": "integer"
+				},
+				"end_time": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "End Time"
+				}
+			},
+			"required": [
+				"start_time"
+			],
+			"title": "LiveRotationScheduleRange",
+			"type": "object"
+		},
+		"LiveRotationScheduleRangeUpdate": {
+			"properties": {
+				"mode": {
+					"enum": [
+						"add",
+						"replace"
+					],
+					"title": "Mode",
+					"type": "string"
+				},
+				"schedule": {
+					"items": {
+						"$ref": "#/$defs/LiveRotationScheduleRange"
+					},
+					"title": "Schedule",
+					"type": "array"
+				}
+			},
+			"required": [
+				"mode",
+				"schedule"
+			],
+			"title": "LiveRotationScheduleRangeUpdate",
+			"type": "object"
+		},
 		"LiveSpecificLiveUnitDropDiff": {
 			"properties": {
 				"live_setting_id": {
@@ -1445,6 +1566,13 @@
 				]
 			},
 			"title": "Serial Codes",
+			"type": "array"
+		},
+		"live_rotation": {
+			"items": {
+				"$ref": "#/$defs/LiveRotationDiff"
+			},
+			"title": "Live Rotation",
 			"type": "array"
 		}
 	},

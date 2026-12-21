@@ -17,4 +17,5 @@ server_data = schema.SerializedServerData(
     secretbox_data=secretbox_data.secretbox_data,
     serial_codes=serial_codes.serial_codes,
     sticker_shop=sticker_shop.sticker_shop,
+    live_rotation=[],
 )

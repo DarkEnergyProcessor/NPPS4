@@ -22,7 +22,6 @@ else:
 
 @dataclasses.dataclass
 class ServerData:
-    json_schema_link: str | None
     badwords: set[str]
     achievement_reward: dict[int, list[item_model.BaseItem]]
     live_unit_drop_chance: schema.LiveUnitDropChance
@@ -50,7 +49,6 @@ def ensure_no_conflict[T: schema.HasIDString, E: Exception](
 
 def _load_serverdata(serialized_data: schema.SerializedServerData):
     return ServerData(
-        json_schema_link=serialized_data.json_schema_link,
         badwords=serialized_data.badwords,
         achievement_reward=dict((k.achievement_id, k.rewards) for k in serialized_data.achievement_reward),
         live_unit_drop_chance=serialized_data.live_unit_drop_chance,
