@@ -2,6 +2,7 @@ import dataclasses
 
 import sqlalchemy
 
+from .. import db
 from .. import idol
 from ..db import main
 from ..db import unit
@@ -59,14 +60,46 @@ async def all(context: idol.BasicSchoolIdolContext, user: main.User):
 
 
 async def all_ranking(context: idol.BasicSchoolIdolContext, user: main.User):
+    card_limit = 50
+    member_limit = 3
     q = (
         sqlalchemy.select(main.Album)
         .where(main.Album.user_id == user.id)
         .order_by(main.Album.favorite_point.desc(), main.Album.id.desc())
-        .limit(50)
     )
-    result = await context.db.main.execute(q)
-    return result.scalars().all()
+    result = await context.db.main.execute(q.limit(card_limit))
+    cards = list(result.scalars())
+    if len(cards) < card_limit:
+        return cards
+
+    # Keep the top cards and the highest-ranked representative of each member.
+    member_ids: set[int] = set()
+    representatives: set[int] = set()
+    for index, card in enumerate(cards):
+        info = await db.get_decrypted_row(context.db.unit, unit.Unit, card.unit_id)
+        if info is not None and info.unit_type_id not in member_ids:
+            representatives.add(index)
+            member_ids.add(info.unit_type_id)
+            if len(member_ids) == member_limit:
+                return cards
+
+    # The client always draws three member icons. Fill missing slots from the rest of the album.
+    result = await context.db.main.execute(q.where(main.Album.id.not_in([card.id for card in cards])))
+    extra_cards: list[main.Album] = []
+    for card in result.scalars():
+        info = await db.get_decrypted_row(context.db.unit, unit.Unit, card.unit_id)
+        if info is not None and info.unit_type_id not in member_ids:
+            extra_cards.append(card)
+            member_ids.add(info.unit_type_id)
+            if len(member_ids) == member_limit:
+                break
+
+    client_order = sorted(range(card_limit), key=lambda index: (-cards[index].favorite_point, cards[index].unit_id))
+    protected_indices = representatives.union(client_order[:member_limit])
+    replaceable_indices = (index for index in reversed(range(card_limit)) if index not in protected_indices)
+    for _ in extra_cards:
+        del cards[next(replaceable_indices)]
+    return cards + extra_cards
 
 
 async def all_series(context: idol.BasicSchoolIdolContext):
