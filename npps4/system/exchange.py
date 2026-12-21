@@ -5,6 +5,8 @@ import sqlalchemy
 from . import award
 from . import background
 from . import common
+from . import museum
+from . import reward
 from .. import const
 from .. import data
 from .. import idol
@@ -204,10 +206,22 @@ async def get_exchange_item_info_by_raw_info(
     match raw_info.add_type:
         case const.ADD_TYPE.AWARD:
             exchange_max_amount = 1
-            exchange_got_item_count = int(await award.has_award(context, user, raw_info.item_id))
+            exchange_got_item_count = int(
+                await award.has_award(context, user, raw_info.item_id)
+                or await reward.has_at_least_one(context, user, const.ADD_TYPE.AWARD, raw_info.item_id)
+            )
         case const.ADD_TYPE.BACKGROUND:
             exchange_max_amount = 1
-            exchange_got_item_count = int(await background.has_background(context, user, raw_info.item_id))
+            exchange_got_item_count = int(
+                await background.has_background(context, user, raw_info.item_id)
+                or await reward.has_at_least_one(context, user, const.ADD_TYPE.BACKGROUND, raw_info.item_id)
+            )
+        case const.ADD_TYPE.MUSEUM:
+            exchange_max_amount = 1
+            exchange_got_item_count = int(
+                await museum.has(context, user, raw_info.item_id)
+                or await reward.has_at_least_one(context, user, const.ADD_TYPE.MUSEUM, raw_info.item_id)
+            )
 
     # Oh no
     exchange_item_data = ExchangeItemBase(

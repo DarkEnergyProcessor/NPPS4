@@ -297,6 +297,7 @@ async def has_at_least_one(
     if context.support_background_task():
         context.add_task(try_cleanup_incentive)
 
+    time = util.time()
     q = (
         sqlalchemy.select(sqlalchemy.func.count())
         .select_from(main.Incentive)
@@ -304,6 +305,7 @@ async def has_at_least_one(
             main.Incentive.user_id == user.id,
             main.Incentive.add_type == add_type,
             main.Incentive.item_id == item_id,
+            (main.Incentive.expire_date == 0) | (main.Incentive.expire_date >= time),
         )
         .limit(1)
     )
