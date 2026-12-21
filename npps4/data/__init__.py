@@ -31,6 +31,7 @@ class ServerData:
     secretbox_data: dict[int, schema.SecretboxData]
     serial_codes: list[schema.SerialCode]
     sticker_shop: list[schema.StickerShop]
+    live_rotation: list[schema.LiveRotation]
 
 
 def ensure_no_conflict[T: schema.HasIDString, E: Exception](
@@ -60,6 +61,7 @@ def _load_serverdata(serialized_data: schema.SerializedServerData):
         secretbox_data={sb.secretbox_id: sb for sb in ensure_no_conflict(serialized_data.secretbox_data)},
         serial_codes=serialized_data.serial_codes,
         sticker_shop=ensure_no_conflict(serialized_data.sticker_shop),
+        live_rotation=serialized_data.live_rotation,
     )
 
 
@@ -94,8 +96,6 @@ def get() -> ServerData:
                         )
                         merger.merge(serialized_data, override_data)
 
-            for sb in serialized_data.secretbox_data:
-                print(sb.id_string, sb._internal_id)
             new_server_data = _load_serverdata(serialized_data)
             server_data = new_server_data
             _last_override_mtime = override_mtime
