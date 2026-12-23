@@ -1779,3 +1779,18 @@ async def sell_accessory(context: idol.BasicSchoolIdolContext, /, accessory: mai
     await context.db.main.delete(accessory)
     await context.db.main.flush()
     return level_info.sale_price
+
+
+async def unit_accessory_info_from_accessory(context: idol.BasicSchoolIdolContext, accessory: main.Accessory):
+    level, max_level = await get_accessory_level(
+        context, accessory.accessory_id, accessory.exp, accessory.rank_up_count
+    )
+    return unit_model.UnitAccessoryInfo(
+        accessory_owning_user_id=accessory.id,
+        accessory_id=accessory.accessory_id,
+        level=level,
+        max_level=max_level,
+        exp=accessory.exp,
+        rank_up_count=accessory.rank_up_count,
+        favorite_flag=accessory.favorite_flag,
+    )

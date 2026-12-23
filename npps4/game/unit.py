@@ -24,38 +24,13 @@ from ..system import user
 from typing import Literal
 
 
-class UnitAccessoryInfo(pydantic.BaseModel):
-    accessory_owning_user_id: int
-    accessory_id: int
-    level: int
-    max_level: int
-    exp: int
-    rank_up_count: int
-    favorite_flag: bool
-
-    @classmethod
-    async def from_accessory(cls, context: idol.BasicSchoolIdolContext, accessory: main.Accessory):
-        level, max_level = await unit.get_accessory_level(
-            context, accessory.accessory_id, accessory.exp, accessory.rank_up_count
-        )
-        return cls(
-            accessory_owning_user_id=accessory.id,
-            accessory_id=accessory.accessory_id,
-            level=level,
-            max_level=max_level,
-            exp=accessory.exp,
-            rank_up_count=accessory.rank_up_count,
-            favorite_flag=accessory.favorite_flag,
-        )
-
-
 class UnitAccessoryWearingInfo(pydantic.BaseModel):
     accessory_owning_user_id: int
     unit_owning_user_id: int
 
 
 class UnitAccessoryInfoResponse(pydantic.BaseModel):
-    accessory_list: list[UnitAccessoryInfo]
+    accessory_list: list[unit_model.UnitAccessoryInfo]
     wearing_info: list[UnitAccessoryWearingInfo]
     especial_create_flag: bool  # this seems controlling some accessory behavior
 
@@ -88,17 +63,13 @@ class UnitCreateAccessoryRequest(pydantic.BaseModel):
     client_timestamp: int
 
 
-class UnitCreatedAccessory(UnitAccessoryInfo):
-    reward_box_flag: Literal[False] = False
-
-
 class UnitAccessoryRewardBoxEntry(pydantic.BaseModel):
     accessory_id: int
     reward_box_flag: Literal[True]
 
 
 class UnitCreateAccessoryResponse(user.UserDiffMixin):
-    created_accessory: list[UnitCreatedAccessory | UnitAccessoryRewardBoxEntry]
+    created_accessory: list[unit_model.UnitAccessoryInfo | UnitAccessoryRewardBoxEntry]
     get_exchange_point_list: list[exchange.ExchangePointInfo]
     unit_removable_skill: unit_model.RemovableSkillOwningInfo
 
@@ -125,8 +96,8 @@ class UnitMergeAccessoryRequest(pydantic.BaseModel):
 
 
 class UnitMergeAccessoryResponse(user.UserDiffMixin):
-    before: UnitAccessoryInfo
-    after: UnitAccessoryInfo
+    before: unit_model.UnitAccessoryInfo
+    after: unit_model.UnitAccessoryInfo
 
 
 class UnitFavoriteAccessoryRequest(pydantic.BaseModel):
@@ -293,11 +264,11 @@ class UnitRemovableSkillSellResponse(user.UserDiffMixin):
 @idol.register("unit", "accessoryAll")
 async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessoryInfoResponse:
     current_user = await user.get_current(context)
-    accessory_list: list[UnitAccessoryInfo] = []
+    accessory_list: list[unit_model.UnitAccessoryInfo] = []
     wearing_info: list[UnitAccessoryWearingInfo] = []
 
     async for acc in unit.get_accessories(context, current_user):
-        accessory_list.append(await UnitAccessoryInfo.from_accessory(context, acc))
+        accessory_list.append(await unit.unit_accessory_info_from_accessory(context, acc))
         if acc.equipping_unit_owning_user_id is not None:
             wearing_info.append(
                 UnitAccessoryWearingInfo(
@@ -400,11 +371,13 @@ async def unit_createaccessory(
         await exchange.add_exchange_point(context, current_user, point_id, amount)
         exchange_points.append(exchange.ExchangePointInfo(rarity=point_id, exchange_point=amount))
 
-    created: list[UnitCreatedAccessory | UnitAccessoryRewardBoxEntry] = []
+    created: list[unit_model.UnitAccessoryInfo | UnitAccessoryRewardBoxEntry] = []
     for accessory_id in results:
         granted = await unit.grant_accessories(context, current_user, accessory_id, 1)
         if granted:
-            created.append(await UnitCreatedAccessory.from_accessory(context, granted[0]))
+            accessory_info = await unit.unit_accessory_info_from_accessory(context, granted[0])
+            accessory_info.reward_box_flag = False
+            created.append(accessory_info)
         else:
             gift = item_model.Item(add_type=const.ADD_TYPE.ACCESSORY, item_id=accessory_id)
             await reward.add_item(context, current_user, gift, "アクセサリー作成", "Accessory creation")
@@ -487,7 +460,7 @@ async def unit_mergeaccessory(
     total_cost = 0
     total_gain = 0
 
-    before = await UnitAccessoryInfo.from_accessory(context, base)
+    before = await unit.unit_accessory_info_from_accessory(context, base)
     for owning_id in owning_ids:
         accessory = await unit.get_accessory(context, owning_id)
         if accessory is None or accessory.user_id != current_user.id:
@@ -519,7 +492,7 @@ async def unit_mergeaccessory(
     await context.db.main.flush()
     return UnitMergeAccessoryResponse(
         before=before,
-        after=await UnitAccessoryInfo.from_accessory(context, base),
+        after=await unit.unit_accessory_info_from_accessory(context, base),
         before_user_info=before_user_info,
         after_user_info=await user.get_user_info(context, current_user),
     )

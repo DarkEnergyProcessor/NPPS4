@@ -2,8 +2,9 @@ import pydantic
 
 from . import item_model
 from .. import const
+from .. import idoltype
 
-from typing import Any, ClassVar
+from typing import Annotated, Any, ClassVar
 
 
 class UnitSupportItem(item_model.Item):
@@ -146,3 +147,14 @@ class SupporterInfoResponse(pydantic.BaseModel):
 
 class SupporterListInfoResponse(pydantic.BaseModel):
     unit_support_list: list[SupporterInfoResponse]
+
+
+class UnitAccessoryInfo(pydantic.BaseModel):
+    accessory_owning_user_id: int
+    accessory_id: int
+    level: int
+    max_level: int
+    exp: int
+    rank_up_count: int
+    favorite_flag: bool
+    reward_box_flag: Annotated[bool | None, idoltype.ExcludeIfNone] = None

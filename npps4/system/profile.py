@@ -2,8 +2,11 @@ from . import museum
 from . import unit
 from . import unit_model
 from .. import idol
+from .. import idoltype
 from .. import util
 from ..db import main
+
+from typing import Annotated
 
 
 class ProfileUnitInfo(unit_model.CostumeMixin):
@@ -36,6 +39,7 @@ class ProfileUnitInfo(unit_model.CostumeMixin):
     total_cool: int
     total_hp: int
     removable_skill_ids: list[int]
+    accessory_info: Annotated[unit_model.UnitAccessoryInfo | None, idoltype.ExcludeIfNone]
 
 
 async def to_profile_unit_info(
@@ -58,6 +62,7 @@ async def to_profile_unit_info(
     idolized = unit_data.rank == unit_info.rank_max
     real_max_exp = 0 if unit_stats.level == unit_rarity.before_level_max and not idolized else unit_stats.next_exp
     removable_skill_max = unit_data.unit_removable_skill_capacity == unit_info.max_removable_skill_capacity
+    accessory = await unit.get_worn_accessory(context, unit_data.id)
     return ProfileUnitInfo(
         unit_owning_user_id=unit_data.id,
         unit_id=unit_data.unit_id,
@@ -87,6 +92,9 @@ async def to_profile_unit_info(
         costume=unit_full_data.costume if show_costume else None,
         is_skill_level_max=unit_full_data.is_skill_level_max,
         is_removable_skill_capacity_max=removable_skill_max,
-        removable_skill_ids=[],
+        removable_skill_ids=await unit.get_unit_removable_skills(context, unit_data),
+        accessory_info=(
+            await unit.unit_accessory_info_from_accessory(context, accessory) if accessory is not None else None
+        ),
         insert_date=util.timestamp_to_datetime(unit_data.insert_date),
     )
