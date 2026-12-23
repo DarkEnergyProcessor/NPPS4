@@ -126,6 +126,7 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
                     user.social_point = user.social_point + i.amount
                     return AddResult(True)
                 case 3:
+                    # TODO: Enforce G limit
                     user.game_coin = user.game_coin + i.amount
                     return AddResult(True)
                 case 4:
@@ -171,6 +172,7 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
                 else:
                     return AddResult(False)
         case const.ADD_TYPE.GAME_COIN:
+            # TODO: Enforce G limit
             user.game_coin = user.game_coin + i.amount
             return AddResult(True)
         case const.ADD_TYPE.LOVECA:
@@ -188,32 +190,36 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
             # TODO: Limit max units
             user.unit_max = user.unit_max + i.amount
             return AddResult(True)
-        # FIXME: Actually check for their return values of these unlocks.
+        # One-time unlocks can be claimed successfully even when already owned.
         case const.ADD_TYPE.LIVE:
             live_item = cast(live_model.LiveItem, i)
-            success = await live.unlock_normal_live(context, user, i.item_id)
-            if success:
+            if await live.unlock_normal_live(context, user, i.item_id):
                 live_item.additional_normal_live_status_list = await live.get_normal_live_clear_status_of_track(
                     context, user, i.item_id
                 )
                 live_item.additional_training_live_status_list = await live.get_training_live_clear_status_of_track(
                     context, user, i.item_id
                 )
-            return AddResult(success)
+            return AddResult(True)
         case const.ADD_TYPE.AWARD:
-            return AddResult(await award.unlock_award(context, user, i.item_id))
+            await award.unlock_award(context, user, i.item_id)
+            return AddResult(True)
         case const.ADD_TYPE.BACKGROUND:
-            return AddResult(await background.unlock_background(context, user, i.item_id))
+            await background.unlock_background(context, user, i.item_id)
+            return AddResult(True)
         case const.ADD_TYPE.SCENARIO:
-            return AddResult(await scenario.unlock(context, user, i.item_id))
+            await scenario.unlock(context, user, i.item_id)
+            return AddResult(True)
         case const.ADD_TYPE.SCHOOL_IDOL_SKILL:
+            # TODO: Enforce SIS limit
             await unit.add_unit_removable_skill(context, user, i.item_id, i.amount)
             return AddResult(True)
         case const.ADD_TYPE.RECOVER_LP_ITEM:
             await item.add_recovery_item(context, user, i.item_id, i.amount)
             return AddResult(True)
         case const.ADD_TYPE.MUSEUM:
-            return AddResult(await museum.unlock(context, user, i.item_id))
+            await museum.unlock(context, user, i.item_id)
+            return AddResult(True)
     return AddResult(False)  # TODO
 
 
