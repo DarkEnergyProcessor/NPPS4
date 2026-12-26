@@ -31,6 +31,7 @@ live_rotation: list[schema.LiveRotation] = [
         "cotton-candy-e-i-e-i-o": [4435, 4436, 4437, 4438],
         "cutie-panther": [3843],
         "cutie-panther-eli-mix": [2910, 2911, 2912, 2913],
+        "cyazalea-kiss-dadandaan": [3456, 3457, 3458, 3459, 3703],
         "dakara-bokura-wa-narasu-n-da": [4314, 4315, 4316, 4317],
         "dancing-stars-on-me-nozomi-mix": [2757, 2758, 2759, 2760],
         "datte-datte-aa-mujo-umi-mix": [2821, 2822, 2823, 2824],
