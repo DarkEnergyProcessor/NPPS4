@@ -397,7 +397,11 @@ async def get_achieved_goal_id_list(context: idol.BasicSchoolIdolContext, clear_
     return result
 
 
-async def get_goal_rewards(context: idol.BasicSchoolIdolContext, goal_ids: list[int]):
+async def get_goal_rewards(context: idol.BasicSchoolIdolContext, goal_ids: list[int]) -> list[item.item_model.Item]:
+    if not goal_ids:
+        # fast path
+        return []
+
     goal_list_set = set(goal_ids)
 
     q = sqlalchemy.select(live.LiveGoalReward).where(live.LiveGoalReward.live_goal_reward_id.in_(goal_ids))
