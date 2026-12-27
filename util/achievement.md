@@ -6,6 +6,11 @@ Hence, achievement.
 
 This file will document how the achievement system works based on the database.
 
+The notes use the 59.4 master databases and the extracted game client. In the client's Lua tree,
+`common/model/achievement/converter.lua` handles goal text and progress targets,
+`common/model/achievement/detail.lua` handles Challenge navigation, and
+`common/live_type.lua` defines Live modes.
+
 Achievement Type
 -----
 
@@ -14,15 +19,15 @@ In the database, there are various kinds of achievement types, indicated by the 
 show) and they also have parameters from `params1` to `params11`.
 
 Certain params may have additional information in parenthesis, such as:
-* compare \<op\> - Checked conditionals. Let `a` is the value to be tested and `b` is the parameter value, \<op\> can be:
-  * equal - Checked condition must be exact value (`a == b`).
-  * less than or equal - Checked condition is less than or equal of specific value (`a <= b`).
-  * greater than or equal - Checked condition is equal or greater than of specific value (`a >= b`).
-* unknown - It is unknown what to do with this value.
-* local track - The increment value is tracked in this achievement only. This implies "compare greater than or equal".
-* recursive track - The value is tracked across previous achievement. This implies "compare greater than or equal".
-* global track - The value is tracked based on player stats. This implies "compare greater than or equal".
-* behavior - Changes certain behavior when comparing certain constraints.
+* `compare <op>` - Checked conditionals. Let `a` is the value to be tested and `b` is the parameter value, \<op\> can be:
+  * `equal` - Checked condition must be exact value (`a == b`).
+  * `less than or equal` - Checked condition is less than or equal of specific value (`a <= b`).
+  * `greater than or equal` - Checked condition is equal or greater than of specific value (`a >= b`).
+* `unknown` - It is unknown what to do with this value.
+* `local track` - The increment value is tracked in this achievement only. This implies "compare greater than or equal".
+* `recursive track` - The value is tracked across previous achievement. This implies "compare greater than or equal".
+* `global track` - The value is tracked based on player stats. This implies "compare greater than or equal".
+* `behavior` - Changes certain behavior when comparing certain constraints.
 
 Below is the list of achievement types and their corresponding parameters:
 
@@ -55,12 +60,13 @@ When to check: When clearing a live show.
 
 ### UR Challenge (Type 6)
 
-**Undocumented.** 7th-anniversary related goal.
-
 When to check: Clearing a live show.
 
-* `params1` - Always 7 (unknown).
-* `params2` - Always 2 (unknown).
+* `params1` - Group ID in `achievement_unit_group_m` (specific cards).
+* `params2` - Team requirement (behavior). The type 6 description templates define
+  * 1 = include all group members
+  * 2 = include at least one group member (seems to be default for all)
+  * 3 = use only group members
 
 ### Live Clear with At Least 1 Specific Character (Type 7)
 
@@ -75,7 +81,10 @@ When to check: When clearing a live show.
 
 * `params1` - `live_track_id` in `live_track_m` table (compare equal).
 * `params2` - `achievement_unit_type_group_id` in `achievement_unit_type_group_m` table (compare equal).
-* `params3` - 1 = all unit types in `params2` at least present; 2 = one of unit types in `params2` is present; 3 = all unit types in `params2` and only those teams (dupe allowed) (behavior).
+* `params3` - Team requirement (behavior).
+  * 1 = Include every unit type in the group. Other unit types are allowed.
+  * 2 = Include at least one unit type from the group.
+  * 3 = Use only unit types from the group. Repeats are allowed, and the team can omit group members.
 
 ### Scouting (Type 10)
 
@@ -88,7 +97,7 @@ When to check: Scouting.
 
 When to check: Practicing member.
 
-* `params1` - Times to practice. (recursive track)
+* `params1` - Number of members used as practice materials (recursive track). Using several members in one Practice counts each member.
 
 ### Skill Level Practice (Type 13)
 
@@ -172,68 +181,59 @@ Note: This seems used for limited-time achievement only.
 * `params1` - `live_track_id` in `live_m` (compare equal).
 * `params2` - Amount of live show to clear (local track).
 
-### Special Practice Live? (Type 38)
+### Special Practice (Type 38)
 
-**Undocumented.** This achievement is ambiguous for 2 reasons:
-1. "Special Practice" can mean "idolize a club member"; or
-2. Performing a live show, the "special" in here is it's unlocked by something else.
+When to check: Idolizing a member. The client's Challenge button opens the Special Practice screen.
 
-* `params1` - Amount of special live practice? (local track)
+* `params1` - Number of Special Practices to perform (local track). The only row, `10380001`, requires one.
+
+NPPS4's checker currently requires `params1` to be null to match, while both its progress target and completion check require a value. The shipped goal therefore cannot match.
 
 ### Live Clear Advanced (Type 50)
-
-**Partially Documented.**
 
 When to check: Clearing a live show.
 
 * `params1` - `live_track_id` in `live_m` or `null` for no live track requirement (compare equal).
 * `params2` - Difficulty (1 = Easy, 2 = Normal, 3 = Hard, 4 = Expert, 6 = Master), or `null` for no difficulty requirement (compare equal).
 * `params3` - Song attribute (1 = Smile, 2 = Pure, 3 = Cool) or `null` for no song attribute requirement (compare equal).
-* `params4` - _Unknown_ (event-specific) (unknown)
+* `params4` - Live mode (`const.LIVE_TYPE`), or `null` for no mode requirement (compare equal).
 * `params5` - Score rank (1 S, 2 A, 3 B, 4 C) or `null` for no score rank requirement (compare less than or equal).
 * `params6` - Combo rank (1 S, 2 A, 3 B, 4 C) or `null` for no combo rank requirement (compare less than or equal).
-* `params7` - Controls `param8` behavior. 1 = Team must only consist of speicifc units. 2 = At least one of each units present. If `param8` is `null`, then this is also `null`. (behavior)
-* `params8` - `achievement_unit_type_group_id` in `achievement_unit_type_group_m` table or `null` if no unit group requirement (compare equal).
-* `params9` - Controls `param8` behavior. 1 = All team unit type, 2 = At least one unit type in team. If `param8` is `null`, then this is also `null`. (behavior)
+* `params7` - Group kind (behavior).
+  * 1 = specific cards
+  * 2 = character types
+* `params8` - Depends on `params7` (behavior):
+  * If it's 1: group ID in `achievement_unit_group_m`
+  * If it's 2: unit type group ID in `achievement_unit_type_group_m` for character types.
+  * `null` means there is no group requirement (`params7` is `null`).
+* `params9` - Team requirement (behavior).
+  * 1 = Include every group member. Other team members are allowed.
+  * 2 = Include at least one group member.
+  * 3 = Use only group members, at least 1 from it. Other team members outside group are **not** allowed.
+  * `null` means there's no team requirement (`params8` is `null`).
 * `params10` - Amount of live show to clear (local track).
 * `params11` - If 1, it must be swing note. (compare equal)
 
-To explain `params7` more, consider an achievement that requires Printemps member. Now consider these teams in no
-particular order (Printemps members marked in bold):
-* **Honoka**
-* Riko
-* Chika
-* **Hanayo**
-* Ayumu
-* **Kotori**
-* Rin
-* Kanata
-* Kanon
+Example: For a Printemps character group (`params7 = 2`), a team with Honoka, Hanayo, Kotori, and six other characters
+satisfies modes 1 and 2. A team of nine Honoka cards satisfies modes 2 and 3.
 
-If the value of `params7` is 1, the achievement condition is **not** satisfied because it requires the whole team to
-consist of Printemps member (subject to `params9` control). However, if the value of `params7` is 2, the achievement
-condition **is satisfied** because the team contains all Printemps members but the team is not necessarily
-Printemps-only.
+### Album and Favorite Points (Type 51)
 
-As in how `params7` and `params9` interact, considering the Printemps achievement example again:
-* If both `params7` and `params9` is 1: The **whole team must only** (`params7`) consist of Honoka, Hanayo, **and** (`params9`) Kotori.
-  Example valid team: **3x**Honoka, **3x**Kotori, and **3x**Hanayo.  
-* If `params7`and `params9` is 2: The team must **have at least** (`params7`) contain Honoka, Hanayo, **or** (`params9`) Kotori.  
-  Example valid team: Honoka + any member you like.
-* If `params7` is 1 and `params9` is 2: The **whole team must only** (`params7`) consist of Honoka, Hanayo, Kotori, **or** (`params9`) combination inbetween.  
-  Example valid teams: All Honoka; Kotori + **8x**Honoka.
-* If `params7` is 2 and `params9` is 1: The team must **at least** (`params7`) contain Honoka, Hanayo, **and** (`params9`) Kotori.  
-  Example valid team: **Honoka**, Riko, Chika, **Hanayo**, Ayumu, **Kotori**, Rin, Kanata, Kanon.
+When to check: Depends on the goal mode (see `params1`).
 
-### _Unknown_ (Type 51)
-
-**Partially Documented.**
-
-When to check: Clearing a live show.
-
-* `params1` - Always 1. (unknown)
-* `params2` - Character `unit_type_id` in `unit_m` table. (compare equal)
-* `params3` - Amount of live show to clear. (local track)
+* `params1` - Goal mode (behavior).
+  * 1 = Collect different cards.
+  * 2 = Idolize different cards.
+  * 3 = Max bond different idolized cards.
+  * 4 = Max level different idolized cards.
+  * 6 = Earn Favorite Points.
+* `params2` - Depends on `params1` and `params4` (behavior):
+  * If `params1` is 6 and `params4` is 1: Unit group ID in `achievement_unit_group_m`
+  * Otherwise: Group ID in `achievement_unit_type_group_m`
+* `params3` - Number of different cards or Favorite Points required (compare greater than or equal).
+* `params4` - Group kind for Favorite Points goals (behavior).
+  * 1 = Specific cards.
+  * 2 = Character types.
 
 ### Login Part 2 (Type 52)
 
@@ -247,22 +247,28 @@ When to check: When completing achievement.
 
 * `params1` - Achievement category in `achievement_category_m`. (compare equal)
 * `params2` - Amount of achievement to clear. (global track)
-* `params3` - _Unknown_ (unknown)
+* `params3` - Goal tab ID in `achievement_filter_category_m`. The Challenge button switches the Goals list to this tab.
 
 ### Collect Items (Type 55)
 
-**Undocumented.**
+When to check: Receiving the specified item. The 59.4 database has one chain of 70 Love Gem Pieces milestones.
 
-When to check: Collecting item (implies Present Box and Clearing a live show).
+* `params1` - `item_id` in `kg_item_m` (compare equal).
+* `params2` - Always 1 (unknown).
+* `params3` - Item count required and the client's progress target (compare greater than or equal).
+* `params5` - Zero-based milestone index. It runs from 0 to 69 in `achievement_story_m` chain order (compare equal).
+  Its runtime purpose is unknown.
 
-* `params1` - `item_id` in `kg_item_m` table (compare equal).
-* `params2` - _Unknown_ (always 1). (unknown)
-* `params3` - Amount to collect. (global track)
-* `params5` - _Unknown_. (unknown)
+NPPS4 compares progress against `params3`, but its maximum-progress method returns the item ID in `params1`.
 
-### _Unknown_ (Type 56)
+### April Fools' Login Goal Link (Type 56)
 
-**Undocumented.**
+When to check: Unknown.
+
+* `params1` - `achievement_id` of the μ's April Fools' login goal (`10290081`, type 29).
+* `params2` - `achievement_id` of the Aqours April Fools' login goal (`10290082`, type 29).
+
+Note: The only type 56 row is a hidden dummy for April 1, 2020. Each referenced login goal unlocks its own story-reading goal.
 
 ### Clearing Main Story (Type 57)
 
@@ -282,10 +288,13 @@ When to check: Clearing a live show.
 
 * `params1` - Amount of main story to unlock. (recursive track)
 
-### _Unknown_ Login Bonus (Type 60)
+### Calendar Login Goals (Type 60)
 
-**Undocumented.**
+When to check: Getting login bonus.
 
-* `params1` - Month. (compare equal)
-* `params2` - Day. (compare equal)
-* `params3` - Always 0. (unknown)
+* `params1` - Month of the start date.
+* `params2` - Day of the month of the start date.
+* `params3` - Number of login days required. All type 60 rows use 0 (unknown).
+
+Note: This matches with compare greater or equal of the month/day. The shipped goals direct players to the Goals list
+for the required login count.
