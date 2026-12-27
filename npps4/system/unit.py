@@ -579,9 +579,10 @@ async def add_love_by_deck(context: idol.BasicSchoolIdolContext, user: main.User
     if deck_data is None:
         raise ValueError("invalid deck")
 
-    units = util.ensure_no_none(
-        [await context.db.main.get(main.Unit, unit_id) for unit_id in deck_data[1]], ValueError, "incomplete deck"
-    )
+    unit_ids = deck_data[1]
+    q = sqlalchemy.select(main.Unit).where(main.Unit.id.in_(unit_ids))
+    unit_datas_by_id = {card.id: card for card in await context.db.main.scalars(q)}
+    units = util.ensure_no_none([unit_datas_by_id.get(unit_id) for unit_id in unit_ids], ValueError, "incomplete deck")
     unit_infos = util.ensure_no_none(
         [await get_unit_info(context, u.unit_id) for u in units], ValueError, "unit info retrieval error"
     )
