@@ -151,7 +151,7 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
                 return AddResult(success)
             else:
                 unit_cnt = await unit.count_units(context, user, True)
-                if (unit_cnt + i.amount) < user.unit_max:
+                if (unit_cnt + i.amount) <= user.unit_max:
                     assert type(i) is not unit_model.UnitSupportItem
 
                     for _ in range(i.amount):

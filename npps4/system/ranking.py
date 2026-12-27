@@ -114,7 +114,7 @@ async def get_daily_ranking_by_user(context: idol.BasicSchoolIdolContext, user_i
         main.PlayerRanking.day == day_index,
         (
             (main.PlayerRanking.score > target.score)
-            | ((main.PlayerRanking.score == target.score) & (main.PlayerRanking.id < target.id))
+            | ((main.PlayerRanking.score == target.score) & (main.PlayerRanking.user_id < target.user_id))
         ),
     )
     players_before = await context.db.main.scalar(q) or 0
@@ -125,7 +125,7 @@ async def get_daily_ranking_by_user(context: idol.BasicSchoolIdolContext, user_i
     q = (
         sqlalchemy.select(main.PlayerRanking)
         .where(main.PlayerRanking.day == day_index)
-        .order_by(main.PlayerRanking.score.desc(), main.PlayerRanking.id.asc())
+        .order_by(main.PlayerRanking.score.desc(), main.PlayerRanking.user_id)
         .offset(page_offset)
         .limit(20)
     )

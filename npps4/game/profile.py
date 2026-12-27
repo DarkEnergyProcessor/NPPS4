@@ -1,9 +1,11 @@
 import pydantic
 
+from .. import const
 from .. import idol
 from .. import util
 from ..system import advanced
 from ..system import album
+from ..system import friend
 from ..system import live
 from ..system import museum
 from ..system import profile
@@ -117,7 +119,9 @@ async def profile_profileinfo(context: idol.SchoolIdolUserParams, request: Profi
     unit_count = await unit.count_units(context, target_user, True)
     museum_data = await museum.get_museum_info_data(context, target_user)
 
-    show_costume = target_user.costume_status or target_user.id == (await user.get_current(context)).id
+    current_user = await user.get_current(context)
+    friend_status = await friend.status(context, current_user, target_user)
+    show_costume = target_user.costume_status or target_user.id == current_user.id
     return ProfileInfoResponse(
         user_info=ProfileUserInfo(
             user_id=request.user_id,
@@ -136,8 +140,8 @@ async def profile_profileinfo(context: idol.SchoolIdolUserParams, request: Profi
         navi_unit_info=await profile.to_profile_unit_info(
             context, partner_unit, museum_data.parameter, show_costume=show_costume
         ),
-        is_alliance=False,  # TODO
-        friend_status=0,
+        is_alliance=friend_status == const.FRIEND_STATUS.FRIEND,
+        friend_status=friend_status,
         setting_award_id=target_user.active_award,
         setting_background_id=target_user.active_background,
     )

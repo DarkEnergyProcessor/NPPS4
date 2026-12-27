@@ -860,7 +860,7 @@ class CheckUnitRankUp(AchievementChecker[AchievementUpdateUnitRankUp]):
         data: AchievementUpdateUnitRankUp,
         achievement_info: achievement.Achievement,
     ) -> bool:
-        return achievement_info.params1 is None and len(data.unit_ids) > 0
+        return achievement_info.params1 is not None and len(data.unit_ids) > 0
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
         assert achievement_info.params1 is not None
@@ -1057,9 +1057,8 @@ class CheckAchievementClear(AchievementChecker[AchievementUpdateAchievementCompl
     ) -> int:
         assert achievement_info.params1 is not None
         ach_id_in_cat = set(await get_achievement_ids_from_category(context, achievement_info.params1))
-        completed_ach_id = set(data.completed_achievement_id)
-        total_ach = await count_accomplished_achievement_by_set(context, user, ach_id_in_cat)
-        return total_ach + len(ach_id_in_cat.intersection(completed_ach_id))
+        # The query autoflushes, so achievements completed in this request are already counted.
+        return await count_accomplished_achievement_by_set(context, user, ach_id_in_cat)
 
     async def is_accomplished(
         self, context: idol.BasicSchoolIdolContext, value: int, achievement_info: achievement.Achievement
@@ -1092,8 +1091,8 @@ class CheckCollectItem(AchievementChecker[AchievementUpdateItemCollect]):
         return await item.get_item_count(context, user, achievement_info.params1)
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
-        assert achievement_info.params1 is not None
-        return achievement_info.params1
+        assert achievement_info.params3 is not None
+        return achievement_info.params3
 
     async def update(
         self,
