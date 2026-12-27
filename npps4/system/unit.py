@@ -357,12 +357,28 @@ async def get_unit_level_limit_pattern(context: idol.BasicSchoolIdolContext, lev
     return list(result.scalars())
 
 
-@common.context_cacheable("unit_skill")
+@common.context_cacheable()
 async def get_unit_skill(context: idol.BasicSchoolIdolContext, default_unit_skill_id: int | None, /):
     if default_unit_skill_id is None or default_unit_skill_id == 0:
         return None
 
     return await db.get_decrypted_row(context.db.unit, unit.UnitSkill, default_unit_skill_id)
+
+
+async def preload_unit_info(context: idol.BasicSchoolIdolContext, units: collections.abc.Iterable[main.Unit]):
+    unit_infos = await get_unit_info_by_ids(context, (unit_data.unit_id for unit_data in units))
+    skill_ids = {unit_info.default_unit_skill_id for unit_info in unit_infos.values()}
+    missing_ids = {i for i in skill_ids if i and context.get_cache(get_unit_skill.__name__, i) is None}
+
+    for batch in itertools.batched(missing_ids, 500):
+        query = sqlalchemy.select(unit.UnitSkill).where(unit.UnitSkill.unit_skill_id.in_(batch))
+        for row in list(await context.db.unit.scalars(query)):
+            # We have to decrypt manually since we're querying the unit.UnitSkill table directly.
+            unit_skill = db.decrypt_row(context.db.unit, row)
+            if unit_skill is not None:
+                context.set_cache(get_unit_skill.__name__, unit_skill.unit_skill_id, unit_skill)
+
+    return unit_infos
 
 
 @common.context_cacheable("unit_skill_level_up_pattern")

@@ -608,6 +608,7 @@ async def unit_unitall(context: idol.SchoolIdolUserParams) -> UnitAllInfoRespons
 
     units = list(await unit.get_all_units(context, current_user))
     equipped_costumes = await costume.get_equipped_for_units(context, units)
+    await unit.preload_unit_info(context, units)
     for unit_data in units:
         unit_serialized_data, _ = await unit.get_unit_data_full_info(
             context, unit_data, equipped_costumes=equipped_costumes

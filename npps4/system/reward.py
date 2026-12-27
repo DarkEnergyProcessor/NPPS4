@@ -311,3 +311,19 @@ async def has_at_least_one(
     )
     result = await context.db.main.execute(q)
     return (result.scalar() or 0) > 0
+
+
+async def get_presentbox_items_of_types(
+    context: idol.BasicSchoolIdolContext, user: main.User, add_types: collections.abc.Collection[const.ADD_TYPE]
+):
+    if context.support_background_task():
+        context.add_task(try_cleanup_incentive)
+
+    time = util.time()
+    q = sqlalchemy.select(main.Incentive.add_type, main.Incentive.item_id).where(
+        main.Incentive.user_id == user.id,
+        main.Incentive.add_type.in_(add_types),
+        (main.Incentive.expire_date == 0) | (main.Incentive.expire_date >= time),
+    )
+    result = await context.db.main.execute(q)
+    return {(add_type, item_id) for add_type, item_id in result}

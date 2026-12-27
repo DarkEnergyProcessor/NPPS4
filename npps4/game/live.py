@@ -427,21 +427,19 @@ async def live_partylist(context: idol.SchoolIdolUserParams, request: LivePartyL
     _, friends = await friend.get_friends(
         context, current_user, friend.FriendQueryType.FRIEND, friend.FriendSortBy.PLAYER_LEVEL_DESC, 0, None
     )
-    guest = await advanced.get_random_user_for_partylist(context, current_user.id, *[f[0].id for f in friends])
+    friend_ids = {f[0].id for f in friends}
+    guest = await advanced.get_random_user_for_partylist(context, current_user.id, *friend_ids)
     party_user_list = list(itertools.chain([f[0] for f in friends], guest))
-    party_list = [await advanced.get_user_guest_party_info(context, u) for u in party_user_list]
-    has_been_used = {u.id: await live.has_been_used_as_guest(context, current_user, u) for u in party_user_list}
-    friend_status = {
-        u.id: await friend.status(context, current_user, u) == const.FRIEND_STATUS.FRIEND for u in party_user_list
-    }
+    party_list = await advanced.get_user_guest_party_info_list(context, party_user_list)
+    used_guest_ids = await live.get_used_guest_ids(context, current_user)
     # Process the friend pts here
     for p in party_list:
-        p.friend_status = int(friend_status.get(p.user_info.user_id, False))
+        p.friend_status = int(p.user_info.user_id in friend_ids)
         p.available_social_point = (
             game_mater.GAME_SETTING.live_social_point_for_friend
             if p.friend_status
             else game_mater.GAME_SETTING.live_social_point_for_others
-        ) * (not has_been_used.get(p.user_info.user_id, False))
+        ) * (p.user_info.user_id not in used_guest_ids)
 
     if len(party_list) == 0:
         # Fallback: Put ourselves in so progression not stuck

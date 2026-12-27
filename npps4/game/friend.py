@@ -108,6 +108,7 @@ async def friend_list(context: idol.SchoolIdolUserParams, request: FriendListReq
         return FriendListResponse(item_count=count, friend_list=[], new_friend_list=[])
 
     partners, skills = await unit.get_partners_and_skills(context, (player for player, _ in friends))
+    await unit.preload_unit_info(context, partners.values())
     for u, new in friends:
         center = partners.get(u.center_unit_owning_user_id)
         if center is None:

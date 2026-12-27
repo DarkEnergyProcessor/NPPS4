@@ -1,4 +1,5 @@
 import collections.abc
+import itertools
 import pydantic
 import sqlalchemy
 
@@ -184,18 +185,36 @@ async def add_exchange_item_got_count(
     await context.db.main.flush()
 
 
-async def get_exchange_item_info_by_raw_info(
-    context: idol.BasicSchoolIdolContext, user: main.User, raw_info: data.schema.StickerShop, time: int | None = None, /
-):
-    if time is None:
-        time = util.time()
+ONE_TIME_ADD_TYPES = (const.ADD_TYPE.AWARD, const.ADD_TYPE.BACKGROUND, const.ADD_TYPE.MUSEUM)
 
+
+async def _get_obtained_one_time_items(context: idol.BasicSchoolIdolContext, /, user: main.User):
+    obtained = await reward.get_presentbox_items_of_types(context, user, ONE_TIME_ADD_TYPES)
+    obtained.update((const.ADD_TYPE.AWARD, i.award_id) for i in await award.get_awards(context, user))
+    obtained.update(
+        (const.ADD_TYPE.BACKGROUND, i.background_id) for i in await background.get_backgrounds(context, user)
+    )
+    obtained.update((const.ADD_TYPE.MUSEUM, i) for i in await museum.get_unlocked_contents_ids(context, user))
+    return obtained
+
+
+def _make_exchange_item_info(
+    context: idol.BasicSchoolIdolContext,
+    user: main.User,
+    raw_info: data.schema.StickerShop,
+    time: int,
+    exchange_limits: dict[int, main.ExchangeItemLimit],
+    obtained_items: set[tuple[const.ADD_TYPE, int]],
+):
     exchange_item_id = raw_info.exchange_item_id
-    exchange_limit = await _get_exchange_item_limit(context, user, exchange_item_id, False)
+    exchange_limit = exchange_limits.get(exchange_item_id)
     exchange_title = context.get_text(raw_info.name, raw_info.name_en)
     exchange_is_new = exchange_limit is None
-    exchange_limit = await _get_exchange_item_limit(context, user, exchange_item_id, True)
-    assert exchange_limit is not None
+    if exchange_limit is None:
+        exchange_limit = main.ExchangeItemLimit(user_id=user.id, exchange_item_id=exchange_item_id)
+        context.db.main.add(exchange_limit)
+        exchange_limits[exchange_item_id] = exchange_limit
+
     exchange_max_amount = None
     exchange_got_item_count = exchange_limit.count
     exchange_term_count = max((raw_info.end_time - time + 86399) // 86400, 0)
@@ -203,25 +222,9 @@ async def get_exchange_item_info_by_raw_info(
         exchange_max_amount = raw_info.limit
 
     # Handling special case
-    match raw_info.add_type:
-        case const.ADD_TYPE.AWARD:
-            exchange_max_amount = 1
-            exchange_got_item_count = int(
-                await award.has_award(context, user, raw_info.item_id)
-                or await reward.has_at_least_one(context, user, const.ADD_TYPE.AWARD, raw_info.item_id)
-            )
-        case const.ADD_TYPE.BACKGROUND:
-            exchange_max_amount = 1
-            exchange_got_item_count = int(
-                await background.has_background(context, user, raw_info.item_id)
-                or await reward.has_at_least_one(context, user, const.ADD_TYPE.BACKGROUND, raw_info.item_id)
-            )
-        case const.ADD_TYPE.MUSEUM:
-            exchange_max_amount = 1
-            exchange_got_item_count = int(
-                await museum.has(context, user, raw_info.item_id)
-                or await reward.has_at_least_one(context, user, const.ADD_TYPE.MUSEUM, raw_info.item_id)
-            )
+    if raw_info.add_type in ONE_TIME_ADD_TYPES:
+        exchange_max_amount = 1
+        exchange_got_item_count = int((raw_info.add_type, raw_info.item_id) in obtained_items)
 
     # Oh no
     exchange_item_data = ExchangeItemBase(
@@ -256,17 +259,43 @@ async def get_exchange_item_info_by_raw_info(
     return exchange_item_data
 
 
-async def get_exchange_item_info(context: idol.BasicSchoolIdolContext, /, user: main.User):
-    server_data = data.get()
-    result: list[ExchangeItemBase] = []
-
-    for raw_info in server_data.sticker_shop:
+async def get_exchange_item_info_by_raw_infos(
+    context: idol.BasicSchoolIdolContext,
+    user: main.User,
+    raw_infos: collections.abc.Collection[data.schema.StickerShop],
+    time: int | None = None,
+    /,
+):
+    if time is None:
         time = util.time()
 
-        if raw_info.end_time == 0 or raw_info.end_time >= time:
-            result.append(await get_exchange_item_info_by_raw_info(context, user, raw_info, time))
+    exchange_limits: dict[int, main.ExchangeItemLimit] = {}
+    for batch in itertools.batched({raw_info.exchange_item_id for raw_info in raw_infos}, 500):
+        q = sqlalchemy.select(main.ExchangeItemLimit).where(
+            main.ExchangeItemLimit.user_id == user.id, main.ExchangeItemLimit.exchange_item_id.in_(batch)
+        )
+        exchange_limits.update((limit.exchange_item_id, limit) for limit in await context.db.main.scalars(q))
 
+    obtained_items = await _get_obtained_one_time_items(context, user)
+    result: list[ExchangeItemBase] = [
+        _make_exchange_item_info(context, user, raw_info, time, exchange_limits, obtained_items)
+        for raw_info in raw_infos
+    ]
     return result
+
+
+async def get_exchange_item_info_by_raw_info(
+    context: idol.BasicSchoolIdolContext, user: main.User, raw_info: data.schema.StickerShop, time: int | None = None, /
+):
+    return (await get_exchange_item_info_by_raw_infos(context, user, [raw_info], time))[0]
+
+
+async def get_exchange_item_info(context: idol.BasicSchoolIdolContext, /, user: main.User):
+    time = util.time()
+    raw_infos = [
+        raw_info for raw_info in data.get().sticker_shop if raw_info.end_time == 0 or raw_info.end_time >= time
+    ]
+    return await get_exchange_item_info_by_raw_infos(context, user, raw_infos, time)
 
 
 async def find_raw_exchange_item_info_by_id(context: idol.BasicSchoolIdolContext, exchange_item_id: int, /):
