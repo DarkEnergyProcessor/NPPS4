@@ -11,6 +11,7 @@ from .. import idoltype
 from .. import util
 from ..config import config
 from ..db import game_mater
+from ..db import live as live_db
 from ..system import achievement
 from ..system import advanced
 from ..system import class_system as class_system_module
@@ -759,6 +760,7 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
     effort_result, offer_limited_effort = await effort.add_effort(
         context, current_user, score * live_in_progress.lp_factor
     )
+    received_item_ids: set[int] = set()
     for eff in effort_result:
         for r in eff.rewards:
             add_result = await advanced.add_item(context, current_user, r)
@@ -768,6 +770,8 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
                     context, current_user, r, "FIXME: Live Show! Clear message for JP", "Live Show! Clear"
                 )
                 r.reward_box_flag = True
+            elif r.add_type == const.ADD_TYPE.ITEM:
+                received_item_ids.add(r.item_id)
 
     # Get current deck
     current_deck = await unit.load_unit_deck(context, current_user, live_in_progress.unit_deck_id)
@@ -809,14 +813,22 @@ async def live_reward(context: idol.SchoolIdolUserParams, request: LiveRewardReq
         swing=bool(live_setting.swing_flag),
         team_unit_ids=unit_ids_tuple,
         team_unit_type_ids=unit_type_ids_tuple,
+        live_type=(
+            const.LIVE_TYPE.SPECIAL if isinstance(live_difficulty_info, live_db.SpecialLive) else const.LIVE_TYPE.NORMAL
+        ),
     )
     achievement_update = [
         live_ach_update,
         achievement.AchievementUpdateNewUnit(),
+        achievement.AchievementUpdateUnitRankUp(unit_ids=[]),
         achievement.AchievementUpdateUnitMaxLove(),
     ]
-    if len(next_level_info) > 1:
+    if current_user.level > old_user_info.level:
         achievement_update.append(achievement.AchievementUpdateLevelUp(rank=current_user.level))
+    achievement_update.extend(
+        achievement.AchievementUpdateItemCollect(add_type=const.ADD_TYPE.ITEM, item_id=item_id)
+        for item_id in sorted(received_item_ids)
+    )
 
     accomplished_achievement = await achievement.check(context, current_user, *achievement_update)
     accomplished_achievement.fix()

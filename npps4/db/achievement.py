@@ -165,9 +165,26 @@ class Tag(common.GameDBBase):
     __table_args__ = (sqlalchemy.PrimaryKeyConstraint(achievement_id, achievement_category_id),)
 
 
+class UnitGroup(common.GameDBBase):
+    """```sql
+        CREATE TABLE `achievement_unit_group_m` (
+        `achievement_unit_group_id` INTEGER NOT NULL,
+        `unit_id` INTEGER NOT NULL,
+        `rank` INTEGER NOT NULL,
+        PRIMARY KEY (`achievement_unit_group_id`,`unit_id`)
+    )```
+    """
+
+    __tablename__ = "achievement_unit_group_m"
+    achievement_unit_group_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
+        common.IDInteger, primary_key=True
+    )
+    unit_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, primary_key=True)
+
+
 class UnitTypeGroup(common.GameDBBase):
     """```sql
-        CREATE TABLE `achievement_unit_type_group_m` (
+    CREATE TABLE `achievement_unit_type_group_m` (
         `achievement_unit_type_group_id` INTEGER NOT NULL,
         `unit_type_id` INTEGER NOT NULL,
         `rank` INTEGER NOT NULL,

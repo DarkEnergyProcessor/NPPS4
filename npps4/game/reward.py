@@ -199,6 +199,9 @@ async def reward_open(context: idol.SchoolIdolUserParams, request: RewardOpenReq
             album_trigger.append(achievement.AchievementUpdateNewUnit())
             album_trigger.append(achievement.AchievementUpdateUnitRankUp(unit_ids=[]))
 
+        if item_data.add_type == const.ADD_TYPE.PLAYER_EXP:
+            achievement_update.append(achievement.AchievementUpdateLevelUp(rank=current_user.level))
+
         achievement_update.append(
             achievement.AchievementUpdateItemCollect(
                 add_type=item_data.add_type, item_id=item_data.item_id, amount=item_data.amount
@@ -258,6 +261,7 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
     )
     reward_item_list: list[RewardIncentiveItem] = []
     need_check_unit_ach = False
+    received_player_exp = False
     achievement_update = []
 
     for incentive in incentives:
@@ -272,6 +276,8 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
             await reward.remove_incentive(context, incentive)
             if item_data.add_type == const.ADD_TYPE.UNIT:
                 need_check_unit_ach = True
+            if item_data.add_type == const.ADD_TYPE.PLAYER_EXP:
+                received_player_exp = True
 
             achievement_update.append(
                 achievement.AchievementUpdateItemCollect(
@@ -282,6 +288,9 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
     if need_check_unit_ach:
         achievement_update.append(achievement.AchievementUpdateNewUnit())
         achievement_update.append(achievement.AchievementUpdateUnitRankUp(unit_ids=[]))
+
+    if received_player_exp:
+        achievement_update.append(achievement.AchievementUpdateLevelUp(rank=current_user.level))
 
     achievement_list = await achievement.check(context, current_user, *achievement_update)
 

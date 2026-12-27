@@ -307,6 +307,12 @@ async def get_unit_info_by_ids(context: idol.BasicSchoolIdolContext, unit_ids: c
     return cast(dict[int, unit.Unit], result)
 
 
+@common.context_cacheable()
+async def get_unit_ids_by_types(context: idol.BasicSchoolIdolContext, unit_type_ids: frozenset[int]):
+    query = sqlalchemy.select(unit.Unit.unit_id).where(unit.Unit.unit_type_id.in_(unit_type_ids))
+    return list(await context.db.unit.scalars(query))
+
+
 @common.context_cacheable("unit_rarity")
 def get_unit_rarity(context: idol.BasicSchoolIdolContext, rarity: int, /):
     return context.db.unit.get(unit.Rarity, rarity)

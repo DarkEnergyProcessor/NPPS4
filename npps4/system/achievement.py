@@ -118,6 +118,7 @@ class AchievementUpdateLiveClear:
     swing: bool
     team_unit_ids: tuple[int, int, int, int, int, int, int, int, int]
     team_unit_type_ids: tuple[int, int, int, int, int, int, int, int, int]
+    live_type: const.LIVE_TYPE | None = None
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -180,6 +181,7 @@ class AchievementUpdateUnitMerge:
     unit_owning_user_id: int
     skill_level: int
     amount: int
+    """Number of members consumed as practice materials."""
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -368,6 +370,7 @@ class CheckLiveClearWithUnitType(AchievementChecker[AchievementUpdateLiveClear])
         return value >= achievement_info.params2
 
 
+@register_achievement_checker(6)
 @register_achievement_checker(9)
 class CheckLiveClearWithTrackAndUnitGroup(AchievementChecker[AchievementUpdateLiveClear]):
     async def test_param(
@@ -376,27 +379,22 @@ class CheckLiveClearWithTrackAndUnitGroup(AchievementChecker[AchievementUpdateLi
         data: AchievementUpdateLiveClear,
         achievement_info: achievement.Achievement,
     ) -> bool:
-        if achievement_info.params1 is None or achievement_info.params2 is None or achievement_info.params3 is None:
+        if achievement_info.params1 is None or achievement_info.params2 is None:
             return False
 
-        if data.live_track_id != achievement_info.params1:
-            return False
-
-        unit_type_groups = await get_unit_type_groups(context, achievement_info.params2)
-        unit_type_group_set = set(k[0] for k in unit_type_groups)
-
-        match achievement_info.params3:
-            case 1:
-                return len(unit_type_group_set - set(data.team_unit_type_ids)) == 0
-            case 2:
-                for unit_type_id in data.team_unit_type_ids:
-                    if unit_type_id in unit_type_group_set:
-                        return True
+        if achievement_info.achievement_type == 6:
+            group = set(await get_unit_group_ids(context, achievement_info.params1))
+            team = set(data.team_unit_ids)
+            requirement = achievement_info.params2
+        else:
+            if data.live_track_id != achievement_info.params1:
                 return False
-            case 3:
-                return len(set(data.team_unit_type_ids) - unit_type_group_set) == 0
-            case _:
-                return False
+
+            group = {unit_type_id for unit_type_id, _ in await get_unit_type_groups(context, achievement_info.params2)}
+            team = set(data.team_unit_type_ids)
+            requirement = achievement_info.params3
+
+        return matches_live_team(group, team, requirement)
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
         return 1
@@ -459,7 +457,7 @@ class CheckUnitMerge(AchievementChecker[AchievementUpdateUnitMerge]):
         data: AchievementUpdateUnitMerge,
         achievement_info: achievement.Achievement,
     ) -> bool:
-        return achievement_info.params1 is not None
+        return achievement_info.params1 is not None and data.amount > 0
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
         assert achievement_info.params1 is not None
@@ -823,11 +821,7 @@ class CheckSpecificUnitRankUp(AchievementChecker[AchievementUpdateUnitRankUp]):
         data: AchievementUpdateUnitRankUp,
         achievement_info: achievement.Achievement,
     ) -> bool:
-        if achievement_info.params1 is None or achievement_info.params2 is None:
-            return False
-
-        unit_type_ids = [(await unit.get_unit_info(context, unit_id)).unit_type_id for unit_id in data.unit_ids]
-        return achievement_info.params1 in unit_type_ids
+        return achievement_info.params1 is not None and achievement_info.params2 is not None
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
         assert achievement_info.params2 is not None
@@ -842,8 +836,10 @@ class CheckSpecificUnitRankUp(AchievementChecker[AchievementUpdateUnitRankUp]):
         achievement_info: achievement.Achievement,
     ) -> int:
         assert achievement_info.params1 is not None
-        unit_type_ids = [(await unit.get_unit_info(context, unit_id)).unit_type_id for unit_id in data.unit_ids]
-        return oldvalue + unit_type_ids.count(achievement_info.params1)
+        unit_ids = await unit.get_unit_ids_by_types(context, frozenset({achievement_info.params1}))
+        return await album.count_album_with(
+            context, user, main.Album.rank_max_flag == True, main.Album.unit_id.in_(unit_ids)
+        )
 
     async def is_accomplished(
         self, context: idol.BasicSchoolIdolContext, value: int, achievement_info: achievement.Achievement
@@ -860,7 +856,7 @@ class CheckUnitRankUp(AchievementChecker[AchievementUpdateUnitRankUp]):
         data: AchievementUpdateUnitRankUp,
         achievement_info: achievement.Achievement,
     ) -> bool:
-        return achievement_info.params1 is None and len(data.unit_ids) > 0
+        return achievement_info.params1 is not None and len(data.unit_ids) > 0
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
         assert achievement_info.params1 is not None
@@ -906,6 +902,10 @@ class CheckLiveAdvanced(AchievementChecker[AchievementUpdateLiveClear]):
         if achievement_info.params3 is not None and achievement_info.params3 != data.attribute:
             return False
 
+        # Check live type
+        if achievement_info.params4 is not None and achievement_info.params4 != data.live_type:
+            return False
+
         # Check score rank
         if achievement_info.params5 is not None and data.score_rank > achievement_info.params5:
             return False
@@ -918,45 +918,21 @@ class CheckLiveAdvanced(AchievementChecker[AchievementUpdateLiveClear]):
         if achievement_info.params11 is not None and bool(achievement_info.params11) != data.swing:
             return False
 
-        # Check unit constraints
-        if achievement_info.params8 is not None:
-            if achievement_info.params7 is None or achievement_info.params9 is None:
+        group_id = achievement_info.params8
+        if group_id is None:
+            return True
+
+        match achievement_info.params7:
+            case 1:
+                group = set(await get_unit_group_ids(context, group_id))
+                team = set(data.team_unit_ids)
+            case 2:
+                group = {unit_type_id for unit_type_id, _ in await get_unit_type_groups(context, group_id)}
+                team = set(data.team_unit_type_ids)
+            case _:
                 return False
 
-            unit_type_group = await get_unit_type_groups(context, achievement_info.params8)
-            unit_type_group_ids = [x[0] for x in unit_type_group]
-
-            # Test params7
-            params7_data = set(data.team_unit_type_ids).intersection(unit_type_group_ids)
-            match achievement_info.params7:
-                case 1:
-                    params7_ok = len(params7_data) == 9
-                case 2:
-                    params7_ok = len(params7_data) > 0
-                case _:
-                    params7_ok = False
-
-            if not params7_ok:
-                return False
-
-            # Test params9
-            params9_data = set(unit_type_group_ids)
-            for unit_type_id in data.team_unit_type_ids:
-                if unit_type_id in params9_data:
-                    params9_data.remove(unit_type_id)
-
-            match achievement_info.params9:
-                case 1:
-                    params9_ok = len(params9_data) == 0
-                case 2:
-                    params9_ok = len(params9_data) != len(unit_type_group_ids)
-                case _:
-                    params9_ok = False
-
-            if not params9_ok:
-                return False
-
-        return True
+        return matches_live_team(group, team, achievement_info.params9)
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
         assert achievement_info.params10 is not None
@@ -1057,9 +1033,7 @@ class CheckAchievementClear(AchievementChecker[AchievementUpdateAchievementCompl
     ) -> int:
         assert achievement_info.params1 is not None
         ach_id_in_cat = set(await get_achievement_ids_from_category(context, achievement_info.params1))
-        completed_ach_id = set(data.completed_achievement_id)
-        total_ach = await count_accomplished_achievement_by_set(context, user, ach_id_in_cat)
-        return total_ach + len(ach_id_in_cat.intersection(completed_ach_id))
+        return await count_accomplished_achievement_by_set(context, user, ach_id_in_cat)
 
     async def is_accomplished(
         self, context: idol.BasicSchoolIdolContext, value: int, achievement_info: achievement.Achievement
@@ -1092,8 +1066,8 @@ class CheckCollectItem(AchievementChecker[AchievementUpdateItemCollect]):
         return await item.get_item_count(context, user, achievement_info.params1)
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
-        assert achievement_info.params1 is not None
-        return achievement_info.params1
+        assert achievement_info.params3 is not None
+        return achievement_info.params3
 
     async def update(
         self,
@@ -1204,7 +1178,7 @@ class CheckTotalUnlockedScenario(AchievementChecker[AchievementUpdateItemCollect
 
 
 @register_achievement_checker(60)
-class CheckLoginOnSpecificTime(AchievementChecker[AchievementUpdateLoginBonus]):
+class CheckCalendarLogin(AchievementChecker[AchievementUpdateLoginBonus]):
     async def test_param(
         self,
         context: idol.BasicSchoolIdolContext,
@@ -1215,15 +1189,15 @@ class CheckLoginOnSpecificTime(AchievementChecker[AchievementUpdateLoginBonus]):
             return False
 
         dt = util.datetime()
-        return achievement_info.params1 == dt.month and achievement_info.params2 == dt.day
+        return (dt.month, dt.day) >= (achievement_info.params1, achievement_info.params2)
 
     def maxvalue(self, achievement_info: achievement.Achievement) -> int:
-        return 1
+        return max(1, achievement_info.params3 or 0)
 
     async def is_accomplished(
         self, context: idol.BasicSchoolIdolContext, value: int, achievement_info: achievement.Achievement
     ) -> bool:
-        return value > 0
+        return value >= self.maxvalue(achievement_info)
 
 
 @common.context_cacheable("achievement")
@@ -1251,6 +1225,30 @@ async def get_prerequisite_achievement_ids(context: idol.BasicSchoolIdolContext,
     )
     result = await context.db.achievement.execute(q)
     return list(result.scalars())
+
+
+def matches_live_team(group: set[int], team: set[int], requirement: int | None):
+    if not group:
+        return False
+
+    match requirement:
+        case 1:
+            return group.issubset(team)
+        case 2:
+            return not group.isdisjoint(team)
+        case 3:
+            return team.issubset(group)
+        case _:
+            return False
+
+
+@common.context_cacheable("achievement_unit_group")
+async def get_unit_group_ids(context: idol.BasicSchoolIdolContext, group_id: int):
+    q = sqlalchemy.select(achievement.UnitGroup.unit_id).where(
+        achievement.UnitGroup.achievement_unit_group_id == group_id
+    )
+    result = await context.db.achievement.scalars(q)
+    return list(result)
 
 
 @common.context_cacheable("achievement_unit_type_group")
@@ -1611,20 +1609,19 @@ async def check(context: idol.BasicSchoolIdolContext, target_user: main.User, /,
     # Anywhere check
     await _check_impl(context, target_user, AchievementUpdateAnywhere(), container)
 
-    # Type 53 check
-    container.fix()
-    type_53_container = AchievementContext()
-    await _check_impl(
-        context,
-        target_user,
-        AchievementUpdateAchievementComplete(
-            completed_achievement_id=[a.achievement_id for a in container.accomplished]
-        ),
-        type_53_container,
-    )
+    completed = container.accomplished[:]
+    while completed:
+        previous_count = len(container.accomplished)
+        await _check_impl(
+            context,
+            target_user,
+            AchievementUpdateAchievementComplete(completed_achievement_id=[a.achievement_id for a in completed]),
+            container,
+        )
+        completed = container.accomplished[previous_count:]
 
     await context.db.main.flush()
-    return container + type_53_container
+    return container.fix()
 
 
 async def get_achievement_filter_ids(context: idol.BasicSchoolIdolContext):

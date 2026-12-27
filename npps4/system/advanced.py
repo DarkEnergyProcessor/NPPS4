@@ -19,6 +19,7 @@ from . import scenario
 from . import scenario_model
 from . import unit
 from . import unit_model
+from . import user as user_system
 from .. import const
 from .. import db
 from .. import idol
@@ -186,6 +187,9 @@ async def add_item(context: idol.BasicSchoolIdolContext, user: main.User, i: com
             return AddResult(True)
         case const.ADD_TYPE.EXCHANGE_POINT:
             return AddResult(await exchange.add_exchange_point(context, user, i.item_id, i.amount))
+        case const.ADD_TYPE.PLAYER_EXP:
+            await user_system.add_exp(context, user, i.amount)
+            return AddResult(True)
         case const.ADD_TYPE.UNIT_MAX:
             # TODO: Limit max units
             user.unit_max = user.unit_max + i.amount
