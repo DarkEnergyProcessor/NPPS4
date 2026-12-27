@@ -68,9 +68,10 @@ async def album_seriesall(context: idol.SchoolIdolUserParams) -> AlbumSeriesAllR
     all_album = await album.all(context, current_user)
     series: dict[int, list[AlbumInfo]] = await album.all_series(context)
 
+    unit_info_by_id = await unit.get_unit_info_by_ids(context, (entry.unit_id for entry in all_album))
     for a in all_album:
-        unit_info = await unit.get_unit_info(context, a.unit_id)
-        if unit_info is not None and unit_info.album_series_id is not None:
+        unit_info = unit_info_by_id[a.unit_id]
+        if unit_info.album_series_id is not None:
             series[unit_info.album_series_id].append(album_to_response(a))
 
     return AlbumSeriesAllResponse.model_validate(

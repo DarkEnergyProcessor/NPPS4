@@ -252,12 +252,37 @@ async def get_unit_support_list_response(context: idol.BasicSchoolIdolContext, /
     return [unit_model.SupporterInfoResponse(unit_id=supp[0], amount=supp[1]) for supp in supp_units]
 
 
-@common.context_cacheable("unit")
+@common.context_cacheable()
 async def get_unit_info(context: idol.BasicSchoolIdolContext, unit_id: int, /):
     unit_info = await db.get_decrypted_row(context.db.unit, unit.Unit, unit_id)
     if unit_info is None:
         raise ValueError(f"info on unit_id {unit_id} does not exist")
     return unit_info
+
+
+async def get_unit_info_by_ids(context: idol.BasicSchoolIdolContext, unit_ids: collections.abc.Iterable[int]):
+    missing_ids: list[int] = []
+    result: dict[int, unit.Unit | None] = dict.fromkeys(unit_ids)
+    for unit_id in result:
+        cached: unit.Unit | None = context.get_cache(get_unit_info.__name__, unit_id)
+        if cached is None:
+            missing_ids.append(unit_id)
+        else:
+            result[unit_id] = cached
+
+    for batch in itertools.batched(missing_ids, 500):
+        query = sqlalchemy.select(unit.Unit).where(unit.Unit.unit_id.in_(batch))
+        rows = {row.unit_id: row for row in await context.db.unit.scalars(query)}
+        for unit_id in batch:
+            # We have to decrypt manually since we're querying the unit.Unit table directly.
+            info = db.decrypt_row(context.db.unit, rows.get(unit_id))
+            if info is None:
+                raise ValueError(f"info on unit_id {unit_id} does not exist")
+
+            context.set_cache(get_unit_info.__name__, unit_id, info)
+            result[unit_id] = info
+
+    return cast(dict[int, unit.Unit], result)
 
 
 @common.context_cacheable("unit_rarity")
