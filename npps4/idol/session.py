@@ -1,7 +1,6 @@
 import asyncio
 import base64
 import dataclasses
-import pickle
 import urllib.parse
 
 import fastapi
@@ -15,7 +14,7 @@ from .. import util
 from ..config import config
 from ..db import main
 
-from typing import Annotated, Any, Callable, cast, overload, override
+from typing import Annotated, Any, Callable, overload, override
 
 
 class BasicSchoolIdolContext:
@@ -191,7 +190,6 @@ class SchoolIdolUserParams(SchoolIdolAuthParams):
             raise fastapi.HTTPException(403, detail="Not logged in!")
 
 
-TOKEN_SERIALIZER = itsdangerous.serializer.Serializer(config.get_secret_key(), serializer=pickle)
 FIRST_STAGE_TOKEN_MAX_DURATION = 60
 SALT_SIZE = 16
 TOKEN_SIZE = 16
@@ -210,11 +208,22 @@ async def encapsulate_token(context: BasicSchoolIdolContext, server_key: bytes, 
     session = main.Session(
         token=token, user_id=None if user_id == 0 else user_id, client_key=client_key, server_key=server_key
     )
-    result = cast(bytes, TOKEN_SERIALIZER.dumps(token, salt))
+    signer = itsdangerous.Signer(config.get_secret_key(), salt)
+    result = salt + signer.sign(token.encode("ascii"))
 
     context.db.main.add(session)
     await context.db.main.flush()
-    return str(base64.urlsafe_b64encode(salt + result), "utf-8")
+    return base64.urlsafe_b64encode(result).decode("ascii")
+
+
+def _decode_token_id(token_data: str) -> str | None:
+    try:
+        encoded_data = base64.urlsafe_b64decode(token_data)
+        salt, signed_token = encoded_data[:SALT_SIZE], encoded_data[SALT_SIZE:]
+        signer = itsdangerous.Signer(config.get_secret_key(), salt)
+        return signer.unsign(signed_token).decode("ascii")
+    except (ValueError, itsdangerous.BadSignature):
+        return None
 
 
 async def cleanup_session_table(context: BasicSchoolIdolContext, /):
@@ -247,11 +256,8 @@ async def try_cleanup_tokens():
 
 
 async def decapsulate_token(context: BasicSchoolIdolContext, token_data: str):
-    encoded_data = base64.urlsafe_b64decode(token_data)
-    salt, result = encoded_data[:SALT_SIZE], encoded_data[SALT_SIZE:]
-    try:
-        token: str = TOKEN_SERIALIZER.loads(result, salt)
-    except itsdangerous.BadSignature:
+    token = _decode_token_id(token_data)
+    if token is None:
         return None
 
     # Get token
@@ -270,7 +276,8 @@ async def decapsulate_token(context: BasicSchoolIdolContext, token_data: str):
 
 
 async def invalidate_current(context: SchoolIdolParams):
-    if context.token_text is not None:
-        q = sqlalchemy.delete(main.Session).where(main.Session.token == context.token_text)
+    token = _decode_token_id(context.token_text) if context.token_text is not None else None
+    if token is not None:
+        q = sqlalchemy.delete(main.Session).where(main.Session.token == token)
         await context.db.main.execute(q)
         await context.db.main.flush()
