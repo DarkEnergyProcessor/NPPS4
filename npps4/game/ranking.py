@@ -49,10 +49,13 @@ async def ranking_live(context: idol.SchoolIdolUserParams, request: RankingLiveR
     current_user = await user.get_current(context)
     total_cnt, player_scores = await ranking.get_live_ranking(context, request.live_difficulty_id, request.page)
 
+    players = await user.get_by_ids(context, {user_id for user_id, _ in player_scores})
+    partners, skills = await unit.get_partners_and_skills(context, players.values())
+
     rank_player_scores: list[RankingData] = []
     for i, (user_id, score) in enumerate(player_scores, 1):
         # TODO: Deduplicate with partyInfo code
-        target_user = await user.get(context, user_id)
+        target_user = players.get(user_id)
         if target_user is None:
             continue
 
@@ -61,13 +64,17 @@ async def ranking_live(context: idol.SchoolIdolUserParams, request: RankingLiveR
         if unit_center is None:
             continue
 
-        unit_data = await unit.get_unit(context, unit_center)
+        unit_data = partners.get(unit_center)
+        if unit_data is None:
+            raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
         unit.validate_unit(target_user, unit_data)
         unit_info = await unit.get_unit_info(context, unit_data.unit_id)
         if unit_info is None:
             continue
 
-        removable_skills = await unit.get_unit_removable_skills(context, unit_data)
+        removable_skills = skills.get(unit_center)
+        if removable_skills is None:
+            removable_skills = []
         unit_full_data, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
 
         rank_player_scores.append(
@@ -122,11 +129,14 @@ async def ranking_player(context: idol.SchoolIdolUserParams, request: RankingPla
 
     total_count = await ranking.count_daily_ranking(context, request.daily_index == 2)
 
+    players = await user.get_by_ids(context, {rank.user_id for rank in rankings})
+    partners, skills = await unit.get_partners_and_skills(context, players.values())
+
     items: list[RankingData] = []
     current_rank: int | None = None
 
     for i, rank in enumerate(rankings, page * ranking.QUERY_PER_PAGE + 1):
-        target_user = await user.get(context, rank.user_id)
+        target_user = players.get(rank.user_id)
         if target_user is None:
             continue
 
@@ -138,13 +148,16 @@ async def ranking_player(context: idol.SchoolIdolUserParams, request: RankingPla
         if unit_center is None:
             continue
 
-        unit_data = await unit.get_unit(context, unit_center)
+        unit_data = partners.get(unit_center)
+        if unit_data is None:
+            raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
+
         unit.validate_unit(target_user, unit_data)
         unit_info = await unit.get_unit_info(context, unit_data.unit_id)
         if unit_info is None:
             continue
 
-        removable_skills = await unit.get_unit_removable_skills(context, unit_data)
+        removable_skills = skills.get(unit_center, [])
         unit_full_data, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
 
         items.append(

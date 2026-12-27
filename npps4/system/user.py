@@ -1,3 +1,4 @@
+import collections.abc
 import math
 
 import pydantic
@@ -65,6 +66,16 @@ class UserDiffMixin(pydantic.BaseModel):
 
 async def get(context: idol.BasicSchoolIdolContext, id: int | None = None):
     return await context.db.main.get(main.User, id)
+
+
+async def get_by_ids(
+    context: idol.BasicSchoolIdolContext, user_ids: collections.abc.Collection[int]
+) -> dict[int, main.User]:
+    if not user_ids:
+        return {}
+
+    query = sqlalchemy.select(main.User).where(main.User.id.in_(user_ids))
+    return {player.id: player for player in await context.db.main.scalars(query)}
 
 
 async def get_current(context: idol.SchoolIdolUserParams):

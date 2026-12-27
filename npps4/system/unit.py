@@ -178,6 +178,28 @@ def validate_unit(user: main.User, unit_data: main.Unit | None):
         raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
 
 
+async def get_partners_and_skills(
+    context: idol.BasicSchoolIdolContext, players: collections.abc.Iterable[main.User]
+) -> tuple[dict[int, main.Unit], dict[int, list[int]]]:
+    partner_ids = {player.center_unit_owning_user_id for player in players}
+    if not partner_ids:
+        return {}, {}
+
+    query = sqlalchemy.select(main.Unit).where(main.Unit.id.in_(partner_ids))
+    partners = {card.id: card for card in await context.db.main.scalars(query)}
+    if not partners:
+        return partners, {}
+
+    skill_query = sqlalchemy.select(main.UnitRemovableSkill).where(
+        main.UnitRemovableSkill.unit_owning_user_id.in_(partners)
+    )
+    skills: dict[int, list[int]] = {}
+    for skill in await context.db.main.scalars(skill_query):
+        skills.setdefault(skill.unit_owning_user_id, []).append(skill.unit_removable_skill_id)
+
+    return partners, skills
+
+
 async def get_supporter_unit(context: idol.BasicSchoolIdolContext, user: main.User, unit_id: int, ensure: bool = False):
     unit_info = await get_unit_info(context, unit_id)
     if unit_info is None or unit_info.disable_rank_up == 0:

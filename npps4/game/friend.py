@@ -107,8 +107,12 @@ async def friend_list(context: idol.SchoolIdolUserParams, request: FriendListReq
     if not friends:
         return FriendListResponse(item_count=count, friend_list=[], new_friend_list=[])
 
+    partners, skills = await unit.get_partners_and_skills(context, (player for player, _ in friends))
     for u, new in friends:
-        center = await unit.get_unit(context, u.center_unit_owning_user_id)
+        center = partners.get(u.center_unit_owning_user_id)
+        if center is None:
+            raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
+
         data, stats = await unit.get_unit_data_full_info(context, center)
         friend_list.append(
             FriendListFriend(
@@ -136,7 +140,7 @@ async def friend_list(context: idol.SchoolIdolUserParams, request: FriendListReq
                     is_rank_max=data.is_rank_max,
                     is_level_max=data.is_level_max,
                     unit_skill_exp=center.skill_exp,
-                    removable_skill_ids=await unit.get_unit_removable_skills(context, center),
+                    removable_skill_ids=skills.get(center.id, []),
                     unit_removable_skill_capacity=center.unit_removable_skill_capacity,
                 ),
                 setting_award_id=u.active_award,
