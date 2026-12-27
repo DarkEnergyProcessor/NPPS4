@@ -30,7 +30,7 @@ from ..system import unit
 from ..system import unit_model
 from ..system import user
 
-from typing import Any, Annotated
+from typing import Any, Annotated, Literal
 
 
 class EventInfo(pydantic.BaseModel):
@@ -105,7 +105,7 @@ class LiveStatusResponse(pydantic.BaseModel):
 class LivePartyListRequest(pydantic.BaseModel):
     live_difficulty_id: int
     is_training: bool
-    lp_factor: int
+    lp_factor: Literal[1, 2, 3, 4]
 
 
 class LivePartyListResponse(common.TimestampMixin):
@@ -119,7 +119,7 @@ class LivePlayRequest(pydantic.BaseModel):
     is_training: bool
     unit_deck_id: int
     live_difficulty_id: int
-    lp_factor: int
+    lp_factor: Literal[1, 2, 3, 4]
 
 
 class LivePlayList(pydantic.BaseModel):
@@ -392,14 +392,10 @@ async def live_schedule(context: idol.SchoolIdolUserParams) -> LiveScheduleRespo
 
 
 DEBUG_SERVER_SCORE_CALCULATE = False
-VALID_LP_FACTOR = range(1, 5)
 
 
 @idol.register("live", "partyList")
 async def live_partylist(context: idol.SchoolIdolUserParams, request: LivePartyListRequest) -> LivePartyListResponse:
-    if request.lp_factor not in VALID_LP_FACTOR:
-        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
-
     current_user = await user.get_current(context)
 
     # Check live info
@@ -543,9 +539,6 @@ async def live_precisescore(
 
 @idol.register("live", "play", xmc_verify=idol.XMCVerifyMode.CROSS)
 async def live_play(context: idol.SchoolIdolUserParams, request: LivePlayRequest) -> LivePlayResponse:
-    if request.lp_factor not in VALID_LP_FACTOR:
-        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
-
     current_user = await user.get_current(context)
 
     # Check LP
