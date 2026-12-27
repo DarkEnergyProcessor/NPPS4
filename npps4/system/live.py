@@ -131,23 +131,24 @@ async def live_status_from_live_clear(
 
 async def get_normal_live_clear_status(context: idol.BasicSchoolIdolContext, user: main.User):
     q = sqlalchemy.select(main.NormalLiveUnlock.live_track_id).where(main.NormalLiveUnlock.user_id == user.id)
-    result = await context.db.main.execute(q)
+    unlocked_tracks = list(await context.db.main.scalars(q))
     live_status_result: list[live_model.LiveStatus] = []
 
-    for live_track_id in result.scalars():
-        live_setting_ids = await get_live_setting_ids_from_track_id(context, live_track_id)
+    if unlocked_tracks:
+        clears = {clear.live_difficulty_id: clear for clear in await get_all_live_clear_data(context, user)}
 
-        q = sqlalchemy.select(live.NormalLive.live_difficulty_id).where(
-            live.NormalLive.live_setting_id.in_(live_setting_ids)
-        )
-        result = await context.db.live.execute(q)
+        for live_track_id in unlocked_tracks:
+            live_setting_ids = await get_live_setting_ids_from_track_id(context, live_track_id)
 
-        for live_difficulty_id in result.scalars():
-            q = sqlalchemy.select(main.LiveClear).where(
-                main.LiveClear.user_id == user.id, main.LiveClear.live_difficulty_id == live_difficulty_id
+            q = sqlalchemy.select(live.NormalLive.live_difficulty_id).where(
+                live.NormalLive.live_setting_id.in_(live_setting_ids)
             )
-            result = await context.db.main.execute(q)
-            live_status_result.append(await live_status_from_live_clear(context, live_difficulty_id, result.scalar()))
+            result = await context.db.live.execute(q)
+
+            for live_difficulty_id in result.scalars():
+                live_status_result.append(
+                    await live_status_from_live_clear(context, live_difficulty_id, clears.get(live_difficulty_id))
+                )
 
     return live_status_result
 
