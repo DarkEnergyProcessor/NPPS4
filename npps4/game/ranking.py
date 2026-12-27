@@ -53,7 +53,7 @@ async def ranking_live(context: idol.SchoolIdolUserParams, request: RankingLiveR
     partners, skills = await unit.get_partners_and_skills(context, players.values())
 
     rank_player_scores: list[RankingData] = []
-    for i, (user_id, score) in enumerate(player_scores, 1):
+    for i, (user_id, score) in enumerate(player_scores, request.page * ranking.QUERY_PER_PAGE + 1):
         # TODO: Deduplicate with partyInfo code
         target_user = players.get(user_id)
         if target_user is None:

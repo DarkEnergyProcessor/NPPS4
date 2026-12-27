@@ -392,10 +392,14 @@ async def live_schedule(context: idol.SchoolIdolUserParams) -> LiveScheduleRespo
 
 
 DEBUG_SERVER_SCORE_CALCULATE = False
+VALID_LP_FACTOR = range(1, 5)
 
 
 @idol.register("live", "partyList")
 async def live_partylist(context: idol.SchoolIdolUserParams, request: LivePartyListRequest) -> LivePartyListResponse:
+    if request.lp_factor not in VALID_LP_FACTOR:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
     current_user = await user.get_current(context)
 
     # Check live info
@@ -539,6 +543,9 @@ async def live_precisescore(
 
 @idol.register("live", "play", xmc_verify=idol.XMCVerifyMode.CROSS)
 async def live_play(context: idol.SchoolIdolUserParams, request: LivePlayRequest) -> LivePlayResponse:
+    if request.lp_factor not in VALID_LP_FACTOR:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
     current_user = await user.get_current(context)
 
     # Check LP

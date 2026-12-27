@@ -1,5 +1,4 @@
 import enum
-import json
 
 import pydantic
 
@@ -54,7 +53,7 @@ class IncentiveItem(pydantic.BaseModel):
             extra_data = unit_model.UnitExtraData.EMPTY
             if i.extra_data is not None:
                 try:
-                    extra_data = unit_model.UnitExtraData.model_validate(json.dumps(i.extra_data))
+                    extra_data = unit_model.UnitExtraData.model_validate_json(i.extra_data)
                 except ValueError:
                     pass
             unit_item = await unit.create_unit_item(context, i.item_id, i.amount, extra_data)

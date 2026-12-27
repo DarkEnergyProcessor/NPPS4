@@ -1033,6 +1033,7 @@ class CheckAchievementClear(AchievementChecker[AchievementUpdateAchievementCompl
     ) -> int:
         assert achievement_info.params1 is not None
         ach_id_in_cat = set(await get_achievement_ids_from_category(context, achievement_info.params1))
+        # The query autoflushes, so achievements completed in this request are already counted.
         return await count_accomplished_achievement_by_set(context, user, ach_id_in_cat)
 
     async def is_accomplished(

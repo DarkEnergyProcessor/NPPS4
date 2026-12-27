@@ -123,6 +123,9 @@ async def user_changenavi(context: idol.SchoolIdolUserParams, request: UserChang
 
 @idol.register("user", "addUnitMax")
 async def user_addunitmax(context: idol.SchoolIdolUserParams, request: UserAddUnitMaxRequest) -> UserAddUnitResponse:
+    if request.amount <= 0:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
     current_user = await user.get_current(context)
     current_loveca = user.get_loveca(current_user)
     if current_loveca < request.amount:
