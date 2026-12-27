@@ -995,6 +995,43 @@ async def sub_unit_removable_skill(
     return removable_skill.amount
 
 
+async def get_unequipped_removable_skill_count(
+    context: idol.BasicSchoolIdolContext, user: main.User, removable_skill_id: int
+):
+    q = (
+        sqlalchemy.select(sqlalchemy.func.count())
+        .select_from(main.UnitRemovableSkill)
+        .where(
+            main.UnitRemovableSkill.user_id == user.id,
+            main.UnitRemovableSkill.unit_removable_skill_id == removable_skill_id,
+        )
+    )
+    equipped = await context.db.main.scalar(q) or 0
+    return await get_unit_removable_skill_count(context, user, removable_skill_id) - equipped
+
+
+async def rank_up_removable_skill(
+    context: idol.BasicSchoolIdolContext, /, user: main.User, removable_skill_id: int, count: int
+):
+    if count <= 0:
+        raise ValueError("rank up count must be positive")
+
+    exchange = await context.db.unit.get(unit.RemovableSkillExchange, removable_skill_id)
+    if exchange is None:
+        raise ValueError("removable skill cannot be ranked up")
+
+    if await get_unequipped_removable_skill_count(context, user, removable_skill_id) < exchange.amount * count:
+        raise ValueError("not enough unequipped removable skills")
+
+    game_coin_amount = exchange.game_coin_amount * count
+    if user.game_coin < game_coin_amount:
+        raise ValueError("not enough game coin")
+
+    await sub_unit_removable_skill(context, user, removable_skill_id, exchange.amount * count)
+    await add_unit_removable_skill(context, user, exchange.next_unit_removable_skill_id, count)
+    user.game_coin -= game_coin_amount
+
+
 async def attach_unit_removable_skill(context: idol.BasicSchoolIdolContext, unit: main.Unit, removable_skill_id: int):
     q = sqlalchemy.select(main.UnitRemovableSkill).where(
         main.UnitRemovableSkill.unit_owning_user_id == unit.id,

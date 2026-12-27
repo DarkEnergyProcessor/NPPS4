@@ -262,6 +262,15 @@ class UnitRemovableSkillSellResponse(user.UserDiffMixin):
     reward_box_flag: bool
 
 
+class UnitRemovableSkillRankUpRequest(pydantic.BaseModel):
+    before_unit_removable_skill_id: int
+    exchange_count: int = pydantic.Field(gt=0)
+
+
+class UnitRemovableSkillRankUpResponse(user.UserDiffMixin, unit_model.RemovableSkillOwningInfo):
+    pass
+
+
 @idol.register("unit", "accessoryAll")
 async def unit_accessoryall(context: idol.SchoolIdolUserParams) -> UnitAccessoryInfoResponse:
     current_user = await user.get_current(context)
@@ -1264,6 +1273,38 @@ async def unit_removableskillsell(
     return UnitRemovableSkillSellResponse(
         total=total,
         reward_box_flag=not success_add,
+        before_user_info=before_user_info,
+        after_user_info=await user.get_user_info(context, current_user),
+    )
+
+
+@idol.register("unit", "removableSkillRankUp")
+async def unit_removableskillrankup(
+    context: idol.SchoolIdolUserParams, request: UnitRemovableSkillRankUpRequest
+) -> UnitRemovableSkillRankUpResponse:
+    current_user = await user.get_current(context)
+
+    exchange = await context.db.unit.get(unit_db.RemovableSkillExchange, request.before_unit_removable_skill_id)
+    if exchange is None:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    unequipped = await unit.get_unequipped_removable_skill_count(
+        context, current_user, request.before_unit_removable_skill_id
+    )
+    if unequipped < exchange.amount * request.exchange_count:
+        raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
+    if current_user.game_coin < exchange.game_coin_amount * request.exchange_count:
+        raise idol.error.by_code(idol.error.ERROR_CODE_NOT_ENOUGH_GAME_COIN)
+
+    before_user_info = await user.get_user_info(context, current_user)
+    await unit.rank_up_removable_skill(
+        context, current_user, request.before_unit_removable_skill_id, request.exchange_count
+    )
+    changed_ids = (exchange.unit_removable_skill_id, exchange.next_unit_removable_skill_id)
+    sis_info = await unit.get_removable_skill_info_request(context, current_user)
+    return UnitRemovableSkillRankUpResponse(
+        owning_info=[sis for sis in sis_info.owning_info if sis.unit_removable_skill_id in changed_ids],
         before_user_info=before_user_info,
         after_user_info=await user.get_user_info(context, current_user),
     )

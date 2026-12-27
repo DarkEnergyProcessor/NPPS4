@@ -606,6 +606,24 @@ class RemovableSkill(common.GameDBBase, common.MaybeEncrypted):
     selling_price: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
 
 
+class RemovableSkillExchange(common.GameDBBase):
+    """```sql
+    CREATE TABLE `unit_removable_skill_exchange_m` (
+        `unit_removable_skill_id` INTEGER NOT NULL,
+        `next_unit_removable_skill_id` INTEGER NOT NULL,
+        `amount` INTEGER NOT NULL,
+        `game_coin_amount` INTEGER NOT NULL,
+        PRIMARY KEY (`unit_removable_skill_id`)
+    )
+    ```"""
+
+    __tablename__ = "unit_removable_skill_exchange_m"
+    unit_removable_skill_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(primary_key=True)
+    next_unit_removable_skill_id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    amount: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+    game_coin_amount: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column()
+
+
 class LeaderSkill(common.GameDBBase, common.MaybeEncrypted):
     """```sql
     CREATE TABLE `unit_leader_skill_m` (
