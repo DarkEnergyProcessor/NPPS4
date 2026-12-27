@@ -260,6 +260,9 @@ def get_loveca(user: main.User, /, *, include_free: bool = True, include_paid: b
 
 
 def sub_loveca(user: main.User, /, amount: int, *, sub_paid_only: bool = False):
+    if amount < 0:
+        raise ValueError("invalid amount")
+
     if sub_paid_only:
         if user.paid_sns_coin < amount:
             return False

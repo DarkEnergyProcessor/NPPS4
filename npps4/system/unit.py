@@ -903,6 +903,9 @@ async def add_unit_removable_skill(
 async def sub_unit_removable_skill(
     context: idol.BasicSchoolIdolContext, /, user: main.User, removable_skill_id: int, amount: int = 1
 ):
+    if amount < 1:
+        raise ValueError("invalid amount")
+
     removable_skill = await get_removable_skill_info(context, user, removable_skill_id)
     if removable_skill is None:
         return -amount

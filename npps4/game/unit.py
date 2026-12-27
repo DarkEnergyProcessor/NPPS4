@@ -847,6 +847,9 @@ async def unit_rankup(context: idol.SchoolIdolUserParams, request: UnitRankUpReq
             raise idol.error.IdolError(detail="max SIS reached")
 
         target_unit = await unit.get_unit(context, unit_owning_user_id)
+        if target_unit.id == source_unit.id or target_unit.unit_id != source_unit.unit_id:
+            raise idol.error.IdolError(detail="cannot idolize with this unit")
+
         await unit.remove_unit(context, current_user, target_unit)
         add_removable_skill_slot = 2 - await unit.idolize(context, current_user, source_unit)
         source_unit.unit_removable_skill_capacity = min(
@@ -939,7 +942,7 @@ async def unit_sale(context: idol.SchoolIdolUserParams, request: UnitSaleRequest
             if unit_info is None:
                 raise idol.error.IdolError(detail="invalid unit id")
 
-            if await unit.sub_supporter_unit(context, current_user, supp_unit.unit_id):
+            if await unit.sub_supporter_unit(context, current_user, supp_unit.unit_id, supp_unit.amount):
                 unit_level_up_pattern = await unit.get_unit_level_up_pattern(
                     context, unit_info.unit_level_up_pattern_id
                 )
@@ -1226,12 +1229,18 @@ async def unit_removableskillsell(
 ) -> UnitRemovableSkillSellResponse:
     current_user = await user.get_current(context)
     before_user_info = await user.get_user_info(context, current_user)
+    current_sis_info = await unit.get_removable_skill_info_request(context, current_user)
+    unequipped_sis_amount = dict(
+        (sis.unit_removable_skill_id, sis.total_amount - sis.equipped_amount) for sis in current_sis_info.owning_info
+    )
     total = 0
 
     for info in request.selling_list:
         sis = await unit.get_removable_skill_game_info(context, info.unit_removable_skill_id)
         if sis is not None:
-            # FIXME: Check if amount is sensible across units and their assigned SIS
+            if info.amount <= 0 or info.amount > unequipped_sis_amount.get(info.unit_removable_skill_id, 0):
+                raise idol.error.by_code(idol.error.ERROR_CODE_GAME_LOGIC_ERROR)
+
             new_amount = await unit.sub_unit_removable_skill(
                 context, current_user, info.unit_removable_skill_id, info.amount
             )
@@ -1240,7 +1249,10 @@ async def unit_removableskillsell(
                     detail=f"cannot sell SIS {info.unit_removable_skill_id} amount {-new_amount}"
                 )
 
-            total = sis.selling_price * info.amount
+            unequipped_sis_amount[info.unit_removable_skill_id] = (
+                unequipped_sis_amount[info.unit_removable_skill_id] - info.amount
+            )
+            total = total + sis.selling_price * info.amount
 
     success_add = bool(await advanced.add_item(context, current_user, item.game_coin(total)))
     return UnitRemovableSkillSellResponse(
