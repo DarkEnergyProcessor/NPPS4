@@ -28,11 +28,16 @@ class DownloadPackageType(enum.IntEnum):
     MULTI_UNIT_SCENARIO = 6
 
 
+class PackageMixin(pydantic.BaseModel):
+    package_type: DownloadPackageType
+    package_id: int
+
+
 class DownloadUpdateRequest(pydantic.BaseModel):
     target_os: DownloadTargetOS
     install_version: str
     external_version: str
-    package_list: list[int] = pydantic.Field(default_factory=list)
+    package_list: list[PackageMixin] = pydantic.Field(default_factory=list)
 
 
 class DownloadBatchRequest(pydantic.BaseModel):
@@ -42,10 +47,8 @@ class DownloadBatchRequest(pydantic.BaseModel):
     excluded_package_ids: list[int] = pydantic.Field(default_factory=list)
 
 
-class DownloadAdditionalRequest(pydantic.BaseModel):
+class DownloadAdditionalRequest(PackageMixin):
     target_os: DownloadTargetOS
-    package_type: DownloadPackageType
-    package_id: int
 
 
 class DownloadInfo(pydantic.BaseModel):
