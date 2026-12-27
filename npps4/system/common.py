@@ -67,13 +67,15 @@ async def get_cached[T: Hashable, U](
     return result
 
 
-def context_cacheable(cache_key: str):
+def context_cacheable(cache_key: str | None = None):
     """Decorator to allow caching result based on current idol context."""
 
     def wrap0[F: Callable[[idol.BasicSchoolIdolContext, Any], collections.abc.Awaitable[object]]](f: F) -> F:
+        k = cache_key if cache_key is not None else f.__name__
+
         @functools.wraps(f)
         async def wrap(context: idol.BasicSchoolIdolContext, identifier: Hashable, /) -> object:
-            return await get_cached(context, cache_key, identifier, f)
+            return await get_cached(context, k, identifier, f)
 
         return cast(F, wrap)
 
