@@ -35,18 +35,30 @@ async def query_secretbox_button(
     button: data.schema.SecretboxButton,
     secretbox_name: str,
     ids: tuple[int, int],
+    ticket_balances_cache: dict[int, int] | None = None,
 ):
-    costs = [
-        secretbox_model.SecretboxAllCost(
-            id=encode_cost_id(ids[0], ids[1], j),
-            payable=await get_user_currency(context, user, cost.cost_type, cost.cost_item_id) >= cost.cost_amount,
-            unit_count=button.unit_count,
-            type=cost.cost_type,
-            item_id=cost.cost_item_id,
-            amount=cost.cost_amount,
+    costs: list[secretbox_model.SecretboxAllCost] = []
+    for j, cost in enumerate(button.costs, 1):
+        if ticket_balances_cache is not None and cost.cost_type == const.SECRETBOX_COST_TYPE.ITEM_TICKET:
+            item_id = cost.cost_item_id
+            if item_id is None:
+                raise ValueError("Empty item_id for type 1000")
+            if item_id not in ticket_balances_cache:
+                ticket_balances_cache[item_id] = await get_user_currency(context, user, cost.cost_type, item_id)
+            balance = ticket_balances_cache[item_id]
+        else:
+            balance = await get_user_currency(context, user, cost.cost_type, cost.cost_item_id)
+
+        costs.append(
+            secretbox_model.SecretboxAllCost(
+                id=encode_cost_id(ids[0], ids[1], j),
+                payable=balance >= cost.cost_amount,
+                unit_count=button.unit_count,
+                type=cost.cost_type,
+                item_id=cost.cost_item_id,
+                amount=cost.cost_amount,
+            )
         )
-        for j, cost in enumerate(button.costs, 1)
-    ]
 
     name = secretbox_name
     if button.name is not None:
@@ -68,8 +80,14 @@ async def query_secretbox_button(
 
 
 async def get_secretbox_button_response(
-    context: idol.BasicSchoolIdolContext, target_user: main.User, secretbox: data.schema.SecretboxData
+    context: idol.BasicSchoolIdolContext,
+    target_user: main.User,
+    secretbox: data.schema.SecretboxData,
+    ticket_balances_cache: dict[int, int] | None = None,
 ):
+    if ticket_balances_cache is None:
+        ticket_balances_cache = {}
+
     return [
         # TODO: Free once a day scouting
         await query_secretbox_button(
@@ -78,6 +96,7 @@ async def get_secretbox_button_response(
             button,
             context.get_text(secretbox.name, secretbox.name_en),
             (secretbox.secretbox_id, i),
+            ticket_balances_cache,
         )
         for i, button in enumerate(secretbox.buttons, 1)
     ]
@@ -104,6 +123,7 @@ async def get_secretbox_info_response(
 async def get_all_secretbox_data_response(context: idol.BasicSchoolIdolContext, target_user: main.User):
     server_data = data.get()
     member_category_list: dict[int, list[secretbox_model.SecretboxAllPage]] = {}
+    ticket_balances_cache: dict[int, int] = {}
 
     for secretbox in server_data.secretbox_data.values():
         if len(secretbox.animation_asset_layout) > 3:
@@ -139,7 +159,7 @@ async def get_all_secretbox_data_response(context: idol.BasicSchoolIdolContext, 
             menu_asset=_determine_en_path(context, secretbox.menu_asset, secretbox.menu_asset_en),
             page_order=secretbox.order,
             animation_assets=animation_assets,
-            button_list=await get_secretbox_button_response(context, target_user, secretbox),
+            button_list=await get_secretbox_button_response(context, target_user, secretbox, ticket_balances_cache),
             secret_box_info=await get_secretbox_info_response(context, target_user, secretbox, False),
         )
         member_category_list.setdefault(secretbox.member_category, []).append(page)
