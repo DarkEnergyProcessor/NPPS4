@@ -734,7 +734,12 @@ async def register_costume(context: idol.BasicSchoolIdolContext, owner: main.Use
     return [variant for variant in variants if await costume.unlock(context, owner, variant)]
 
 
-async def get_unit_data_full_info(context: idol.BasicSchoolIdolContext, unit_data: main.Unit):
+async def get_unit_data_full_info(
+    context: idol.BasicSchoolIdolContext,
+    unit_data: main.Unit,
+    *,
+    equipped_costumes: collections.abc.Mapping[int, unit_model.CostumeInfo] | None = None,
+):
     unit_info = await get_unit_info(context, unit_data.unit_id)
     if unit_info is None:
         raise ValueError("unit_info is none")
@@ -786,7 +791,11 @@ async def get_unit_data_full_info(context: idol.BasicSchoolIdolContext, unit_dat
             unit_removable_skill_capacity=unit_data.unit_removable_skill_capacity,
             favorite_flag=unit_data.favorite_flag,
             display_rank=unit_data.display_rank,
-            costume=await costume.get_equipped(context, unit_data),
+            costume=(
+                await costume.get_equipped(context, unit_data)
+                if equipped_costumes is None
+                else equipped_costumes.get(unit_data.id)
+            ),
             is_rank_max=idolized,
             is_love_max=unit_data.love >= unit_rarity.after_love_max,
             is_level_max=stats.level >= unit_rarity.after_level_max,

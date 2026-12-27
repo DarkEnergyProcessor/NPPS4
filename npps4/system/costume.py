@@ -1,3 +1,6 @@
+import collections.abc
+import itertools
+
 import sqlalchemy
 
 from . import unit_model
@@ -20,6 +23,25 @@ async def get_equipped(context: idol.BasicSchoolIdolContext, card: main.Unit):
         return None
     entry = await context.db.main.get(main.Costume, card.costume_id)
     return to_info(entry) if entry is not None and entry.user_id == card.user_id else None
+
+
+async def get_equipped_for_units(context: idol.BasicSchoolIdolContext, units: collections.abc.Sequence[main.Unit]):
+    costume_ids = {card.costume_id for card in units if card.costume_id is not None}
+    entries: dict[int, main.Costume] = {}
+    for batch in itertools.batched(costume_ids, 500):
+        query = sqlalchemy.select(main.Costume).where(main.Costume.id.in_(batch))
+        entries.update((entry.id, entry) for entry in await context.db.main.scalars(query))
+
+    equipped: dict[int, unit_model.CostumeInfo] = {}
+    for unit_data in units:
+        if unit_data.costume_id is None:
+            continue
+
+        entry = entries.get(unit_data.costume_id)
+        if entry is not None and entry.user_id == unit_data.user_id:
+            equipped[unit_data.id] = to_info(entry)
+
+    return equipped
 
 
 async def find(context: idol.BasicSchoolIdolContext, owner: main.User, variant: unit_model.CostumeInfo):

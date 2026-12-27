@@ -12,6 +12,7 @@ from ..system import achievement
 from ..system import advanced
 from ..system import album
 from ..system import common
+from ..system import costume
 from ..system import exchange
 from ..system import item
 from ..system import item_model
@@ -605,8 +606,12 @@ async def unit_unitall(context: idol.SchoolIdolUserParams) -> UnitAllInfoRespons
 
     unit_result: dict[bool, list[unit_model.UnitInfoData]] = {False: [], True: []}
 
-    for unit_data in await unit.get_all_units(context, current_user):
-        unit_serialized_data, _ = await unit.get_unit_data_full_info(context, unit_data)
+    units = list(await unit.get_all_units(context, current_user))
+    equipped_costumes = await costume.get_equipped_for_units(context, units)
+    for unit_data in units:
+        unit_serialized_data, _ = await unit.get_unit_data_full_info(
+            context, unit_data, equipped_costumes=equipped_costumes
+        )
         unit_result[unit_data.active].append(unit_serialized_data)
 
     return UnitAllInfoResponse(active=unit_result[True], waiting=unit_result[False])
