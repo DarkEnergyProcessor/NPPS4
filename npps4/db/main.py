@@ -3,9 +3,12 @@ import hashlib
 import hmac
 
 import sqlalchemy
+import sqlalchemy.engine.interfaces
 import sqlalchemy.engine.url
+import sqlalchemy.event
 import sqlalchemy.ext.asyncio
 import sqlalchemy.orm
+import sqlalchemy.pool
 
 from . import common
 from .. import const
@@ -574,6 +577,20 @@ else:
 engine = sqlalchemy.ext.asyncio.create_async_engine(
     config.get_database_url(), pool_size=_poolsize, connect_args=_connect_args
 )
+if engine.dialect.name == "sqlite":
+
+    @sqlalchemy.event.listens_for(engine.sync_engine, "connect")
+    def _configure_sqlite_connection(
+        connection: sqlalchemy.engine.interfaces.DBAPIConnection,
+        _record: sqlalchemy.pool.ConnectionPoolEntry,
+    ):
+        cursor = connection.cursor()
+        try:
+            cursor.execute("PRAGMA wal_autocheckpoint=100000")
+        finally:
+            cursor.close()
+
+
 sessionmaker = sqlalchemy.ext.asyncio.async_sessionmaker(engine)
 
 
