@@ -224,10 +224,16 @@ async def get_incentive(context: idol.BasicSchoolIdolContext, user: main.User, i
     return result.scalar()
 
 
-async def remove_incentive(context: idol.BasicSchoolIdolContext, incentive: main.Incentive):
+async def remove_incentives(context: idol.BasicSchoolIdolContext, incentives: collections.abc.Iterable[main.Incentive]):
     # TODO: Move to incentive history
-    await context.db.main.delete(incentive)
+    for incentive in incentives:
+        await context.db.main.delete(incentive)
+
     await context.db.main.flush()
+
+
+async def remove_incentive(context: idol.BasicSchoolIdolContext, incentive: main.Incentive):
+    await remove_incentives(context, [incentive])
 
 
 async def sell_presentbox_units(context: idol.BasicSchoolIdolContext, user: main.User, rarity_ids: set[int]):

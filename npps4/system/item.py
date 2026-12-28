@@ -12,7 +12,8 @@ from ..db import item
 from ..db import main
 
 
-async def get_item_category_for_type_1000(context: idol.BasicSchoolIdolContext, item_id: int):
+@common.context_cacheable()
+async def get_item_category_for_type_1000(context: idol.BasicSchoolIdolContext, item_id: int, /):
     item_info = await context.db.item.get(item.KGItem, item_id)
     return 0 if item_info is None else (item_info.item_category_id or 0)
 
@@ -152,9 +153,16 @@ async def get_general_item_details(
 
 
 async def get_item_data(context: idol.BasicSchoolIdolContext, /, user: main.User, item_id: int):
-    q = sqlalchemy.select(main.Item).where(main.Item.user_id == user.id, main.Item.item_id == item_id)
-    result = await context.db.main.execute(q)
-    return result.scalar()
+    item_data: main.Item | None = context.get_cache(get_item_data.__name__, (user.id, item_id))
+    if item_data is None:
+        q = sqlalchemy.select(main.Item).where(main.Item.user_id == user.id, main.Item.item_id == item_id)
+        result = await context.db.main.execute(q)
+        item_data = result.scalar()
+        if item_data is not None:
+            # This caches the row object itself, so later changes to its amount are still seen.
+            context.set_cache(get_item_data.__name__, (user.id, item_id), item_data)
+
+    return item_data
 
 
 async def get_item_data_guaranteed(context: idol.BasicSchoolIdolContext, /, user: main.User, item_id: int):
@@ -162,6 +170,7 @@ async def get_item_data_guaranteed(context: idol.BasicSchoolIdolContext, /, user
     if item_data is None:
         item_data = main.Item(user_id=user.id, item_id=item_id)
         context.db.main.add(item_data)
+        context.set_cache(get_item_data.__name__, (user.id, item_id), item_data)
     return item_data
 
 

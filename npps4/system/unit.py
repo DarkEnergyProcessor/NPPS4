@@ -173,6 +173,19 @@ async def get_unit(context: idol.BasicSchoolIdolContext, unit_owning_user_id: in
     return result
 
 
+async def get_units_by_ids(context: idol.BasicSchoolIdolContext, unit_owning_user_ids: collections.abc.Iterable[int]):
+    unique_ids = set(unit_owning_user_ids)
+    result: dict[int, main.Unit] = {}
+    for batch in itertools.batched(unique_ids, 500):
+        q = sqlalchemy.select(main.Unit).where(main.Unit.id.in_(batch))
+        result.update((unit_data.id, unit_data) for unit_data in await context.db.main.scalars(q))
+
+    if len(result) != len(unique_ids):
+        raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
+
+    return result
+
+
 def validate_unit(user: main.User, unit_data: main.Unit | None):
     if unit_data is None or unit_data.user_id != user.id:
         raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
@@ -435,28 +448,45 @@ async def detach_from_all_deck(context: idol.SchoolIdolParams, /, user: main.Use
             raise idol.error.by_code(idol.error.ERROR_CODE_IGNORE_MAIN_DECK_UNIT)
 
 
-async def remove_unit(context: idol.SchoolIdolParams, user: main.User, unit_data: main.Unit):
-    validate_unit(user, unit_data)
+async def remove_units(context: idol.SchoolIdolParams, user: main.User, units: collections.abc.Collection[main.Unit]):
+    if not units:
+        return
 
-    if user.center_unit_owning_user_id == unit_data.id:
-        raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_DISPOSE)
+    unit_owning_user_ids = {unit_data.id for unit_data in units}
+    if len(unit_owning_user_ids) != len(units):
+        raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_EXIST)
+
+    for unit_data in units:
+        validate_unit(user, unit_data)
+
+        if user.center_unit_owning_user_id == unit_data.id:
+            raise idol.error.by_code(idol.error.ERROR_CODE_UNIT_NOT_DISPOSE)
 
     # Remove from deck first
-    await detach_from_all_deck(context, user, unit_data)
+    q = sqlalchemy.select(main.UnitDeck).where(main.UnitDeck.user_id == user.id)
+    for deck in list(await context.db.main.scalars(q)):
+        for unit_owning_user_id in unit_owning_user_ids:
+            if detach_from_deck_2(unit_owning_user_id, deck) and user.active_deck_index == deck.deck_number:
+                raise idol.error.by_code(idol.error.ERROR_CODE_IGNORE_MAIN_DECK_UNIT)
 
-    # Remove SIS
-    unit_sis = await get_unit_removable_skills(context, unit_data)
-    for removable_skill_id in unit_sis:
-        await detach_unit_removable_skill(context, unit_data, removable_skill_id)
+    for batch in itertools.batched(unit_owning_user_ids, 500):
+        # Remove SIS
+        q = sqlalchemy.delete(main.UnitRemovableSkill).where(main.UnitRemovableSkill.unit_owning_user_id.in_(batch))
+        await context.db.main.execute(q)
 
-    accessory = await get_worn_accessory(context, unit_data.id)
-    if accessory is not None:
-        set_accessory_wearer(accessory, None)
-        await context.db.main.flush()
+        q = sqlalchemy.select(main.Accessory).where(main.Accessory.equipping_unit_owning_user_id.in_(batch))
+        for accessory in await context.db.main.scalars(q):
+            set_accessory_wearer(accessory, None)
 
     # Remove from unit
-    await context.db.main.delete(unit_data)
+    for unit_data in units:
+        await context.db.main.delete(unit_data)
+
     await context.db.main.flush()
+
+
+async def remove_unit(context: idol.SchoolIdolParams, user: main.User, unit_data: main.Unit):
+    await remove_units(context, user, [unit_data])
 
 
 @overload
@@ -942,6 +972,20 @@ async def get_unit_removable_skills(context: idol.BasicSchoolIdolContext, unit_d
     q = sqlalchemy.select(main.UnitRemovableSkill).where(main.UnitRemovableSkill.unit_owning_user_id == unit_data.id)
     result = await context.db.main.execute(q)
     return list(sis.unit_removable_skill_id for sis in result.scalars())
+
+
+async def get_units_removable_skills(context: idol.BasicSchoolIdolContext, units: collections.abc.Iterable[main.Unit]):
+    result: dict[int, list[int]] = {unit_data.id: [] for unit_data in units}
+    for batch in itertools.batched(result, 500):
+        q = (
+            sqlalchemy.select(main.UnitRemovableSkill)
+            .where(main.UnitRemovableSkill.unit_owning_user_id.in_(batch))
+            .order_by(main.UnitRemovableSkill.id)
+        )
+        for sis in await context.db.main.scalars(q):
+            result[sis.unit_owning_user_id].append(sis.unit_removable_skill_id)
+
+    return result
 
 
 async def get_all_unit_removable_skills(context: idol.BasicSchoolIdolContext, user: main.User):

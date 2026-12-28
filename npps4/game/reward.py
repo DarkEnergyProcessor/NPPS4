@@ -259,9 +259,11 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
         RewardOrder.BY_EXPIRE_DATE in request.order,
     )
     reward_item_list: list[RewardIncentiveItem] = []
+    opened_incentives: list[main.Incentive] = []
     need_check_unit_ach = False
     received_player_exp = False
     achievement_update = []
+    collected_items: set[tuple[const.ADD_TYPE, int]] = set()
 
     for incentive in incentives:
         item_data = await reward.resolve_incentive(context, current_user, incentive)
@@ -272,17 +274,23 @@ async def reward_openall(context: idol.SchoolIdolUserParams, request: RewardList
             reward_item_list.append(
                 RewardIncentiveItem.model_validate(item_data.model_dump() | {"incentive_id": incentive.id})
             )
-            await reward.remove_incentive(context, incentive)
+            opened_incentives.append(incentive)
             if item_data.add_type == const.ADD_TYPE.UNIT:
                 need_check_unit_ach = True
             if item_data.add_type == const.ADD_TYPE.PLAYER_EXP:
                 received_player_exp = True
 
-            achievement_update.append(
-                achievement.AchievementUpdateItemCollect(
-                    add_type=item_data.add_type, item_id=item_data.item_id, amount=item_data.amount
+            # Scenario unlocks are counted one by one, the rest only needs to be checked once per item.
+            collected_item = (item_data.add_type, item_data.item_id)
+            if item_data.add_type == const.ADD_TYPE.SCENARIO or collected_item not in collected_items:
+                collected_items.add(collected_item)
+                achievement_update.append(
+                    achievement.AchievementUpdateItemCollect(
+                        add_type=item_data.add_type, item_id=item_data.item_id, amount=item_data.amount
+                    )
                 )
-            )
+
+    await reward.remove_incentives(context, opened_incentives)
 
     if need_check_unit_ach:
         achievement_update.append(achievement.AchievementUpdateNewUnit())
