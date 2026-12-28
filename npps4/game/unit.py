@@ -573,22 +573,19 @@ async def unit_deckinfo(context: idol.SchoolIdolUserParams) -> UnitDeckInfoRespo
     current_user = await user.get_current(context)
     result: list[UnitDeckInfo] = []
 
-    for i in range(1, 19):
-        decklist = await unit.load_unit_deck(context, current_user, i)
+    for i, deck_name, unit_ids in await unit.get_all_deck_simple(context, current_user):
+        deckpos: list[UnitDeckPositionInfoResponse] = []
+        for j, unit_id in enumerate(unit_ids, 1):
+            if unit_id > 0:
+                deckpos.append(UnitDeckPositionInfoResponse(position=j, unit_owning_user_id=unit_id))
 
-        if decklist is not None:
-            deckpos: list[UnitDeckPositionInfoResponse] = []
-            for j, unit_id in enumerate(decklist[1], 1):
-                if unit_id > 0:
-                    deckpos.append(UnitDeckPositionInfoResponse(position=j, unit_owning_user_id=unit_id))
-
-            deckinfo = UnitDeckInfo(
-                unit_deck_id=i,
-                main_flag=current_user.active_deck_index == i,
-                deck_name=decklist[0].name,
-                unit_owning_user_ids=deckpos,
-            )
-            result.append(deckinfo)
+        deckinfo = UnitDeckInfo(
+            unit_deck_id=i,
+            main_flag=current_user.active_deck_index == i,
+            deck_name=deck_name,
+            unit_owning_user_ids=deckpos,
+        )
+        result.append(deckinfo)
 
     return UnitDeckInfoResponse.model_validate(result)
 

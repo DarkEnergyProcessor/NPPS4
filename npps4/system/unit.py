@@ -17,7 +17,7 @@ from . import unit_model
 from .. import const
 from .. import db
 from .. import idol
-from .. import idoltype
+from .. import strings
 from .. import util
 from ..db import game_mater
 from ..db import item as item_db
@@ -459,10 +459,6 @@ async def remove_unit(context: idol.SchoolIdolParams, user: main.User, unit_data
     await context.db.main.flush()
 
 
-# TODO: Move to consts
-TEAM_NAMING = {idoltype.Language.en: "Team {0}", idoltype.Language.jp: "ユニット{0}"}
-
-
 @overload
 async def load_unit_deck(
     context: idol.BasicSchoolIdolContext, user: main.User, index: int, ensure: Literal[False] = False
@@ -475,7 +471,7 @@ async def load_unit_deck(
 ) -> tuple[main.UnitDeck, list[int]]: ...
 
 
-VALID_DECK_ID = range(1, 19)
+VALID_DECK_ID = range(1, game_mater.GAME_SETTING.deck_max + 1)
 
 
 async def load_unit_deck(context: idol.BasicSchoolIdolContext, user: main.User, index: int, ensure: bool = False):
@@ -491,7 +487,7 @@ async def load_unit_deck(context: idol.BasicSchoolIdolContext, user: main.User, 
         if not ensure:
             return None
 
-        deck = main.UnitDeck(user_id=user.id, deck_number=index, name=TEAM_NAMING[context.lang].format(chr(index + 64)))
+        deck = main.UnitDeck(user_id=user.id, deck_number=index, name=strings.get("deck_default_name", index, context))
         context.db.main.add(deck)
         await context.db.main.flush()
     else:
@@ -537,7 +533,7 @@ async def save_unit_deck(
 async def get_all_deck_simple(
     context: idol.BasicSchoolIdolContext, user: main.User
 ) -> list[tuple[int, str, tuple[int, int, int, int, int, int, int, int, int]]]:
-    q = sqlalchemy.select(main.UnitDeck).where(main.UnitDeck.user_id == user.id)
+    q = sqlalchemy.select(main.UnitDeck).where(main.UnitDeck.user_id == user.id).order_by(main.UnitDeck.deck_number)
     result = await context.db.main.execute(q)
 
     return [
