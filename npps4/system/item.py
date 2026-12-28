@@ -191,6 +191,27 @@ async def get_item_count(context: idol.BasicSchoolIdolContext, /, user: main.Use
             return 0 if item_data is None else item_data.amount
 
 
+async def exchange_item(context: idol.BasicSchoolIdolContext, /, user: main.User, item_id: int, count: int):
+    if count <= 0:
+        raise ValueError("exchange count must be positive")
+
+    exchange = await context.db.item.get(item.ItemExchange, item_id)
+    if exchange is None:
+        raise ValueError("item cannot be exchanged")
+
+    balance = await get_item_data(context, user, item_id)
+    if balance is None or balance.amount < exchange.amount * count:
+        raise ValueError("not enough items")
+
+    game_coin_amount = exchange.game_coin_amount * count
+    if user.game_coin < game_coin_amount:
+        raise ValueError("not enough game coin")
+
+    balance.amount -= exchange.amount * count
+    user.game_coin -= game_coin_amount
+    await add_item(context, user, exchange.next_item_id, count)
+
+
 async def get_recovery_item_data(context: idol.BasicSchoolIdolContext, /, user: main.User, recovery_item_id: int):
     q = sqlalchemy.select(main.RecoveryItem).where(
         main.RecoveryItem.user_id == user.id, main.RecoveryItem.item_id == recovery_item_id

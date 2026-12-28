@@ -46,6 +46,11 @@ async def has(context: idol.BasicSchoolIdolContext, user: main.User, museum_cont
     return result.scalar() is not None
 
 
+async def get_unlocked_contents_ids(context: idol.BasicSchoolIdolContext, user: main.User):
+    q = sqlalchemy.select(main.MuseumUnlock.museum_contents_id).where(main.MuseumUnlock.user_id == user.id)
+    return list(await context.db.main.scalars(q))
+
+
 TEST_MUSEUM_UNLOCK_ALL = False
 
 

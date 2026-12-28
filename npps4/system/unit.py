@@ -357,12 +357,28 @@ async def get_unit_level_limit_pattern(context: idol.BasicSchoolIdolContext, lev
     return list(result.scalars())
 
 
-@common.context_cacheable("unit_skill")
+@common.context_cacheable()
 async def get_unit_skill(context: idol.BasicSchoolIdolContext, default_unit_skill_id: int | None, /):
     if default_unit_skill_id is None or default_unit_skill_id == 0:
         return None
 
     return await db.get_decrypted_row(context.db.unit, unit.UnitSkill, default_unit_skill_id)
+
+
+async def preload_unit_info(context: idol.BasicSchoolIdolContext, units: collections.abc.Iterable[main.Unit]):
+    unit_infos = await get_unit_info_by_ids(context, (unit_data.unit_id for unit_data in units))
+    skill_ids = {unit_info.default_unit_skill_id for unit_info in unit_infos.values()}
+    missing_ids = {i for i in skill_ids if i and context.get_cache(get_unit_skill.__name__, i) is None}
+
+    for batch in itertools.batched(missing_ids, 500):
+        query = sqlalchemy.select(unit.UnitSkill).where(unit.UnitSkill.unit_skill_id.in_(batch))
+        for row in list(await context.db.unit.scalars(query)):
+            # We have to decrypt manually since we're querying the unit.UnitSkill table directly.
+            unit_skill = db.decrypt_row(context.db.unit, row)
+            if unit_skill is not None:
+                context.set_cache(get_unit_skill.__name__, unit_skill.unit_skill_id, unit_skill)
+
+    return unit_infos
 
 
 @common.context_cacheable("unit_skill_level_up_pattern")
@@ -977,6 +993,43 @@ async def sub_unit_removable_skill(
     if removable_skill.amount >= 0:
         await context.db.main.flush()
     return removable_skill.amount
+
+
+async def get_unequipped_removable_skill_count(
+    context: idol.BasicSchoolIdolContext, user: main.User, removable_skill_id: int
+):
+    q = (
+        sqlalchemy.select(sqlalchemy.func.count())
+        .select_from(main.UnitRemovableSkill)
+        .where(
+            main.UnitRemovableSkill.user_id == user.id,
+            main.UnitRemovableSkill.unit_removable_skill_id == removable_skill_id,
+        )
+    )
+    equipped = await context.db.main.scalar(q) or 0
+    return await get_unit_removable_skill_count(context, user, removable_skill_id) - equipped
+
+
+async def rank_up_removable_skill(
+    context: idol.BasicSchoolIdolContext, /, user: main.User, removable_skill_id: int, count: int
+):
+    if count <= 0:
+        raise ValueError("rank up count must be positive")
+
+    exchange = await context.db.unit.get(unit.RemovableSkillExchange, removable_skill_id)
+    if exchange is None:
+        raise ValueError("removable skill cannot be ranked up")
+
+    if await get_unequipped_removable_skill_count(context, user, removable_skill_id) < exchange.amount * count:
+        raise ValueError("not enough unequipped removable skills")
+
+    game_coin_amount = exchange.game_coin_amount * count
+    if user.game_coin < game_coin_amount:
+        raise ValueError("not enough game coin")
+
+    await sub_unit_removable_skill(context, user, removable_skill_id, exchange.amount * count)
+    await add_unit_removable_skill(context, user, exchange.next_unit_removable_skill_id, count)
+    user.game_coin -= game_coin_amount
 
 
 async def attach_unit_removable_skill(context: idol.BasicSchoolIdolContext, unit: main.Unit, removable_skill_id: int):
