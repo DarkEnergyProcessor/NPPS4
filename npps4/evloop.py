@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 
 from . import util
@@ -6,11 +7,16 @@ from . import util
 _loop = None
 
 try:
-    import zuvloop  # type: ignore
+    # When running with MySQL, set this envvar to 1
+    if os.getenv("NPPS4_DISABLE_ZUVLOOP") != "1":
+        import zuvloop  # type: ignore
 
-    _loop = zuvloop.new_event_loop
-    util.log("Using zuvloop.new_event_loop")
+        _loop = zuvloop.new_event_loop
+        util.log("Using zuvloop.new_event_loop")
 except ImportError:
+    pass
+
+if _loop is None:
     match sys.platform:
         case "win32":
             try:
