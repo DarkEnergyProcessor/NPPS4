@@ -67,6 +67,9 @@ def load_fixes_script():
         if module_typed["revision"] in result:
             raise ValueError(f"Revision '{module_typed['revision']}' already exist")
 
+        if len(module_typed["revision"].encode("utf-8")) > 64:
+            raise ValueError(f"Revision name '{module_typed['revision']}' is longer than 64-byte")
+
         sinfo = ScriptInfo(module=module_typed, previous=None, next=None)
         result[module_typed["revision"]] = sinfo
 

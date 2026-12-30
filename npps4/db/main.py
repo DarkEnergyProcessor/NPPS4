@@ -564,7 +564,7 @@ class UsedGuest(common.Base, kw_only=True):
 
 
 class MigrationFixes(common.Base, kw_only=True):
-    revision: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(primary_key=True)
+    revision: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(sqlalchemy.String(64), primary_key=True)
 
 
 # Have 0 connection pool with default max_overflow on SQLite3 only
