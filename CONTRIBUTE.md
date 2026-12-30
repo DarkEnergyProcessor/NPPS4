@@ -46,6 +46,9 @@ When writing new interfacing functions (writing code in `npps4/system`):
 
 ### Import Rules
 
+> [!NOTE]
+> This import rules does not apply to auto-generated alembic revisions!
+
 1. The order of imports are: Python standard library (`typing` has specialized rules, see (7)), 3rd-party libraries,
 current project relative import, and `typing` classes. Separated by empty lines.
 
