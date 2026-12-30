@@ -370,11 +370,11 @@ async def unit_createaccessory(
     current_user.game_coin -= total_cost
     stickers: dict[int, int] = {}
     for card in consumed:
-        await unit.remove_unit(context, current_user, card)
         if await exchange.should_give_sticker(context, card.unit_id):
             point_id = await unit.get_exchange_point_id_by_unit_id(context, card.unit_id)
             if point_id > 0:
                 stickers[point_id] = stickers.get(point_id, 0) + 1
+    await unit.remove_unit(context, current_user, *consumed)
 
     exchange_points: list[exchange.ExchangePointInfo] = []
     for point_id, amount in stickers.items():
@@ -950,7 +950,7 @@ async def unit_sale(context: idol.SchoolIdolUserParams, request: UnitSaleRequest
                 exchange_point[exchange_point_id] = exchange_point.get(exchange_point_id, 0) + 1
 
     # Remove regular unit
-    await unit.remove_units(context, current_user, sold_units)
+    await unit.remove_unit(context, current_user, *sold_units)
 
     # Remove support unit
     for supp_unit in request.unit_support_list:
@@ -1049,7 +1049,7 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
 
         member_count = member_count + 1
 
-    await unit.remove_units(context, current_user, material_units)
+    await unit.remove_unit(context, current_user, *material_units)
 
     for supp_unit in request.unit_support_list:
         if supp_unit.amount > 0:

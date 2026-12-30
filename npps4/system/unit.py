@@ -448,7 +448,7 @@ async def detach_from_all_deck(context: idol.SchoolIdolParams, /, user: main.Use
             raise idol.error.by_code(idol.error.ERROR_CODE_IGNORE_MAIN_DECK_UNIT)
 
 
-async def remove_units(context: idol.SchoolIdolParams, user: main.User, units: collections.abc.Collection[main.Unit]):
+async def remove_unit(context: idol.SchoolIdolParams, user: main.User, *units: main.Unit):
     if not units:
         return
 
@@ -483,10 +483,6 @@ async def remove_units(context: idol.SchoolIdolParams, user: main.User, units: c
         await context.db.main.delete(unit_data)
 
     await context.db.main.flush()
-
-
-async def remove_unit(context: idol.SchoolIdolParams, user: main.User, unit_data: main.Unit):
-    await remove_units(context, user, [unit_data])
 
 
 @overload
