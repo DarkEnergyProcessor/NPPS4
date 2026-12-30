@@ -34,8 +34,8 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f("ix_achievement_reset_value"), ["reset_value"], unique=False)
 
     with op.batch_alter_table("achievement", schema=None) as batch_op:
-        batch_op.alter_column("reset_type", nullable=False, server_default=None)
-        batch_op.alter_column("reset_value", nullable=False, server_default=None)
+        batch_op.alter_column("reset_type", server_default=None)
+        batch_op.alter_column("reset_value", server_default=None)
 
     # ### end Alembic commands ###
 
