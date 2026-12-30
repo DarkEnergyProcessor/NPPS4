@@ -28,6 +28,85 @@ jobs:
       - name: Check Pyright Syntax
         run: npx pyright --pythonpath .venv/bin/python
 
+  migration-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: sqlite3
+            uri: sqlite+aiosqlite:///data/main2.sqlite3
+          - db: postgresql
+            uri: postgresql+psycopg://postgres:postgres@127.0.0.1/npps4
+          - db: mysql
+            uri: mysql+asyncmy://npps4:mysql@127.0.0.1/npps4?ssl_ca=mysql-ci-ca.pem&ssl_check_hostname=false
+          - db: mariadb
+            uri: mysql+asyncmy://npps4:mysql@127.0.0.1/npps4
+    services:
+      postgresql:
+        image: ${{ matrix.db == 'postgresql' && 'postgres:19' || '' }}
+        env:
+          POSTGRES_DB: npps4
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U postgres -d npps4"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      mysql:
+        image: ${{ matrix.db == 'mysql' && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_DATABASE: npps4
+          MYSQL_USER: npps4
+          MYSQL_PASSWORD: mysql
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 127.0.0.1:3306:3306
+        options: >-
+          --health-cmd="MYSQL_PWD=mysql mysql --ssl-mode=REQUIRED -h 127.0.0.1 -u npps4 npps4 -e 'SELECT 1'"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      mariadb:
+        image: ${{ matrix.db == 'mariadb' && 'mariadb:11.4' || '' }}
+        env:
+          MARIADB_DATABASE: npps4
+          MARIADB_USER: npps4
+          MARIADB_PASSWORD: mysql
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 127.0.0.1:3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: astral-sh/setup-uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: '3.14'
+      - name: Setup Virtual Environment
+        run: uv venv --python 3.14
+      - name: Install Dependencies
+        run: uv sync --extra desktop --extra dbsupp
+      - name: Copy MySQL CA Certificate
+        if: matrix.db == 'mysql'
+        env:
+          MYSQL_SERVICE_ID: ${{ job.services.mysql.id }}
+        run: docker cp "$MYSQL_SERVICE_ID:/var/lib/mysql/ca.pem" mysql-ci-ca.pem
+      - name: Disable zuvloop
+        if: matrix.db == 'mysql' || matrix.db == 'mariadb'
+        run: echo NPPS4_DISABLE_ZUVLOOP=1 >> $GITHUB_ENV
+      - name: Test Migration
+        env:
+          NPPS4_CONFIG_DATABASE_URL: ${{ matrix.uri }}
+        run: uv run alembic upgrade head
+
   artifact-docker:
     runs-on: ${{ matrix.runs-on }}
     needs: syntax-check
