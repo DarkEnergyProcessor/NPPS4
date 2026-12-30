@@ -290,12 +290,20 @@ async def get_exchange_item_info_by_raw_info(
     return (await get_exchange_item_info_by_raw_infos(context, user, [raw_info], time))[0]
 
 
+def _get_available_raw_infos(time: int):
+    return [raw_info for raw_info in data.get().sticker_shop if raw_info.end_time == 0 or raw_info.end_time >= time]
+
+
 async def get_exchange_item_info(context: idol.BasicSchoolIdolContext, /, user: main.User):
     time = util.time()
-    raw_infos = [
-        raw_info for raw_info in data.get().sticker_shop if raw_info.end_time == 0 or raw_info.end_time >= time
-    ]
-    return await get_exchange_item_info_by_raw_infos(context, user, raw_infos, time)
+    return await get_exchange_item_info_by_raw_infos(context, user, _get_available_raw_infos(time), time)
+
+
+async def count_new_exchange_items(context: idol.BasicSchoolIdolContext, /, user: main.User):
+    new_item_ids = {raw_info.exchange_item_id for raw_info in _get_available_raw_infos(util.time())}
+    q = sqlalchemy.select(main.ExchangeItemLimit.exchange_item_id).where(main.ExchangeItemLimit.user_id == user.id)
+    new_item_ids.difference_update(await context.db.main.scalars(q))
+    return len(new_item_ids)
 
 
 async def find_raw_exchange_item_info_by_id(context: idol.BasicSchoolIdolContext, exchange_item_id: int, /):

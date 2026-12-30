@@ -573,22 +573,19 @@ async def unit_deckinfo(context: idol.SchoolIdolUserParams) -> UnitDeckInfoRespo
     current_user = await user.get_current(context)
     result: list[UnitDeckInfo] = []
 
-    for i in range(1, 19):
-        decklist = await unit.load_unit_deck(context, current_user, i)
+    for i, deck_name, unit_ids in await unit.get_all_deck_simple(context, current_user):
+        deckpos: list[UnitDeckPositionInfoResponse] = []
+        for j, unit_id in enumerate(unit_ids, 1):
+            if unit_id > 0:
+                deckpos.append(UnitDeckPositionInfoResponse(position=j, unit_owning_user_id=unit_id))
 
-        if decklist is not None:
-            deckpos: list[UnitDeckPositionInfoResponse] = []
-            for j, unit_id in enumerate(decklist[1], 1):
-                if unit_id > 0:
-                    deckpos.append(UnitDeckPositionInfoResponse(position=j, unit_owning_user_id=unit_id))
-
-            deckinfo = UnitDeckInfo(
-                unit_deck_id=i,
-                main_flag=current_user.active_deck_index == i,
-                deck_name=decklist[0].name,
-                unit_owning_user_ids=deckpos,
-            )
-            result.append(deckinfo)
+        deckinfo = UnitDeckInfo(
+            unit_deck_id=i,
+            main_flag=current_user.active_deck_index == i,
+            deck_name=deck_name,
+            unit_owning_user_ids=deckpos,
+        )
+        result.append(deckinfo)
 
     return UnitDeckInfoResponse.model_validate(result)
 
@@ -925,16 +922,19 @@ async def unit_sale(context: idol.SchoolIdolUserParams, request: UnitSaleRequest
     exchange_point: dict[int, int] = {}
     before_user = await user.get_user_info(context, current_user)
 
-    # Remove regular unit
-    for unit_owning_user_id in request.unit_owning_user_id:
-        unit_data = await unit.get_unit(context, unit_owning_user_id)
+    units = await unit.get_units_by_ids(context, request.unit_owning_user_id)
+    sold_units = [units[unit_owning_user_id] for unit_owning_user_id in request.unit_owning_user_id]
+    await unit.preload_unit_info(context, sold_units)
+    equipped_costumes = await costume.get_equipped_for_units(context, sold_units)
+
+    for unit_data in sold_units:
         unit.validate_unit(current_user, unit_data)
 
         # Get sale price
-        _, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
+        _, unit_stats = await unit.get_unit_data_full_info(context, unit_data, equipped_costumes=equipped_costumes)
         detail.append(
             UnitSaleDetail(
-                unit_owning_user_id=unit_owning_user_id,
+                unit_owning_user_id=unit_data.id,
                 unit_id=unit_data.unit_id,
                 is_signed=unit_data.is_signed,
                 amount=1,
@@ -942,13 +942,15 @@ async def unit_sale(context: idol.SchoolIdolUserParams, request: UnitSaleRequest
             )
         )
         total = total + unit_stats.sale_price
-        await unit.remove_unit(context, current_user, unit_data)
 
         # Give sticker
         if await exchange.should_give_sticker(context, unit_data.unit_id):
             exchange_point_id = await unit.get_exchange_point_id_by_unit_id(context, unit_data.unit_id)
             if exchange_point_id > 0:
                 exchange_point[exchange_point_id] = exchange_point.get(exchange_point_id, 0) + 1
+
+    # Remove regular unit
+    await unit.remove_units(context, current_user, sold_units)
 
     # Remove support unit
     for supp_unit in request.unit_support_list:
@@ -1014,17 +1016,22 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
     merge_cost = 0
     skill_exp = 0
     member_count = 0
-    for unit_owning_user_id in request.unit_owning_user_ids:
-        unit_data = await unit.get_unit(context, unit_owning_user_id)
+    units = await unit.get_units_by_ids(context, request.unit_owning_user_ids)
+    material_units = [units[unit_owning_user_id] for unit_owning_user_id in request.unit_owning_user_ids]
+    await unit.preload_unit_info(context, material_units)
+    equipped_costumes = await costume.get_equipped_for_units(context, material_units)
+
+    for unit_data in material_units:
         unit.validate_unit(current_user, unit_data)
         unit_info = await unit.get_unit_info(context, unit_data.unit_id)
         assert unit_info is not None
-        unit_full_info, unit_stats = await unit.get_unit_data_full_info(context, unit_data)
+        unit_full_info, unit_stats = await unit.get_unit_data_full_info(
+            context, unit_data, equipped_costumes=equipped_costumes
+        )
         merge_cost = merge_cost + unit_stats.merge_cost
         material_exp += unit.get_practice_material_exp(
             source_unit_attribute, unit_info.attribute_id, unit_stats.merge_exp
         )
-        await unit.remove_unit(context, current_user, unit_data)
 
         # Give skill EXP
         if source_unit_skill is not None and source_unit_skill == unit_info.default_unit_skill_id:
@@ -1041,6 +1048,8 @@ async def unit_merge(context: idol.SchoolIdolUserParams, request: UnitMergeReque
                 exchange_point[exchange_point_id] = exchange_point.get(exchange_point_id, 0) + 1
 
         member_count = member_count + 1
+
+    await unit.remove_units(context, current_user, material_units)
 
     for supp_unit in request.unit_support_list:
         if supp_unit.amount > 0:

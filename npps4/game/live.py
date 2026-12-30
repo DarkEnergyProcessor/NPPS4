@@ -582,11 +582,11 @@ async def live_play(context: idol.SchoolIdolUserParams, request: LivePlayRequest
 
     calculator = advanced.TeamStatCalculator(context)
     museum_data = await museum.get_museum_info_data(context, current_user)
-    deck_units = [await unit.get_unit(context, i) for i in deck_data[1]]
+    units = await unit.get_units_by_ids(context, [*deck_data[1], guest_center_unit_owning_user_id])
     stats = await calculator.get_live_stats(
         request.unit_deck_id,
-        deck_units,
-        await unit.get_unit(context, guest_center_unit_owning_user_id),
+        [units[i] for i in deck_data[1]],
+        units[guest_center_unit_owning_user_id],
         museum_data.parameter,
     )
 

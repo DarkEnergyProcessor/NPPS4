@@ -367,9 +367,13 @@ class TeamStatCalculator:
         result: list[LiveDeckStats] = []
         unit_full_data_list: list[unit_model.UnitInfoData] = []
 
+        equipped_costumes = await costume.get_equipped_for_units(self.context, player_units)
+
         # Retrieve base stats
         for unit_data in player_units:
-            unit_full_data, stats = await unit.get_unit_data_full_info(self.context, unit_data)
+            unit_full_data, stats = await unit.get_unit_data_full_info(
+                self.context, unit_data, equipped_costumes=equipped_costumes
+            )
             result.append(LiveDeckStats(smile=stats.smile, cute=stats.pure, cool=stats.cool, hp=stats.hp))
             unit_full_data_list.append(unit_full_data)
 
@@ -412,11 +416,12 @@ class TeamStatCalculator:
     ):
         personal_bonus = [LiveDeckStats() for _ in player_units]
         deck_bonus = [LiveDeckStats() for _ in player_units]
+        removable_skills = await unit.get_units_removable_skills(self.context, player_units)
 
         for i, unit_data in enumerate(player_units):
             unit_info = await self.get_unit_info(unit_data.unit_id)
 
-            for sis_id in await unit.get_unit_removable_skills(self.context, unit_data):
+            for sis_id in removable_skills[unit_data.id]:
                 sis_info = await unit.get_removable_skill_game_info(self.context, sis_id)
 
                 # Ignore certain SIS
@@ -524,6 +529,7 @@ class TeamStatCalculator:
         stats: list[LiveDeckStats],
     ):
         result: list[LiveDeckUnitAttribute] = []
+        removable_skills = await unit.get_units_removable_skills(self.context, player_units)
 
         for i, stat, unit_data, unit_full_data in zip(range(9), stats, player_units, unit_full_data_list):
             result.append(
@@ -543,7 +549,7 @@ class TeamStatCalculator:
                     unit_skill_exp=unit_data.skill_exp,
                     unit_skill_level=unit_full_data.unit_skill_level,
                     unit_removable_skill_capacity=unit_data.unit_removable_skill_capacity,
-                    removable_skill_ids=await unit.get_unit_removable_skills(self.context, unit_data),
+                    removable_skill_ids=removable_skills[unit_data.id],
                     position=i + 1,
                 )
             )
@@ -567,6 +573,7 @@ class TeamStatCalculator:
         # Note that the rest are trial-and-error, but it's assured that this method is exactly same as in calculated
         # score by the client.
 
+        await unit.preload_unit_info(self.context, [*player_units, guest])
         base_stat, unit_full_data_list = await self.get_base_team_stats(player_units)
         love_stat = TeamStatCalculator.add_live_deck_stats_list(base_stat, await self.apply_bond_to_stat(player_units))
         accessory_stats = [

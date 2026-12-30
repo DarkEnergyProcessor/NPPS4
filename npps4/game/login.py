@@ -11,6 +11,7 @@ from ..idol import error
 from ..idol import session
 from ..system import achievement
 from ..system import common
+from ..system import exchange
 from ..system import friend
 from ..system import greet
 from ..system import reward
@@ -217,7 +218,7 @@ async def login_topinfo(context: idol.SchoolIdolUserParams) -> TopInfoResponse:
         is_klab_id_task_flag=False,
         klab_id_task_can_sync=False,
         has_unread_announce=False,
-        exchange_badge_cnt=[135, 41, 345],
+        exchange_badge_cnt=[await exchange.count_new_exchange_items(context, current_user), 0, 0],
         ad_flag=False,
         has_ad_reward=False,
     )
