@@ -39,7 +39,7 @@ jobs:
           - db: postgresql
             uri: postgresql+psycopg://postgres:postgres@127.0.0.1/npps4
           - db: mysql
-            uri: mysql+asyncmy://npps4:mysql@127.0.0.1/npps4?ssl_ca=mysql-ci-ca.pem&ssl_check_hostname=false
+            uri: mysql+asyncmy://npps4:mysql@127.0.0.1/npps4?allow_public_key_retrieval=true
           - db: mariadb
             uri: mysql+asyncmy://npps4:mysql@127.0.0.1/npps4
     services:
@@ -65,7 +65,7 @@ jobs:
         ports:
           - 127.0.0.1:3306:3306
         options: >-
-          --health-cmd="MYSQL_PWD=mysql mysql --ssl-mode=REQUIRED -h 127.0.0.1 -u npps4 npps4 -e 'SELECT 1'"
+          --health-cmd="mysqladmin --protocol=TCP --ssl-mode=DISABLED -h 127.0.0.1 ping"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -94,22 +94,23 @@ jobs:
         run: uv venv --python 3.14
       - name: Install Dependencies
         run: uv sync --extra desktop --extra dbsupp
-      - name: Copy MySQL CA Certificate
-        if: matrix.db == 'mysql'
-        env:
-          MYSQL_SERVICE_ID: ${{ job.services.mysql.id }}
-        run: docker cp "$MYSQL_SERVICE_ID:/var/lib/mysql/ca.pem" mysql-ci-ca.pem
       - name: Disable zuvloop
         if: matrix.db == 'mysql' || matrix.db == 'mariadb'
         run: echo NPPS4_DISABLE_ZUVLOOP=1 >> $GITHUB_ENV
+      - name: Test MySQL Migration
+        if: matrix.db == 'mysql'
+        env:
+          NPPS4_CONFIG_DATABASE_URL: ${{ matrix.uri }}
+        run: uv run --with cryptography alembic upgrade head
       - name: Test Migration
+        if: matrix.db != 'mysql'
         env:
           NPPS4_CONFIG_DATABASE_URL: ${{ matrix.uri }}
         run: uv run alembic upgrade head
 
   artifact-docker:
     runs-on: ${{ matrix.runs-on }}
-    needs: syntax-check
+    needs: [syntax-check, migration-test]
     strategy:
       matrix:
         runs-on: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -146,7 +147,7 @@ jobs:
             name: apple-silicon
       fail-fast: false
     runs-on: ${{ matrix.runner }}
-    needs: syntax-check
+    needs: [syntax-check, migration-test]
     steps:
     - name: Checkout
       uses: actions/checkout@v7
@@ -171,7 +172,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    needs: syntax-check
+    needs: [syntax-check, migration-test]
     steps:
     - name: Checkout NPPS4-Android
       uses: actions/checkout@v7
