@@ -23,7 +23,7 @@ def upgrade() -> None:
     op.create_table(
         "user",
         sa.Column("id", sa.BigInteger().with_variant(sa.INTEGER(), "sqlite"), nullable=False),
-        sa.Column("key", sa.Text(), nullable=True),
+        sa.Column("key", sa.Text().with_variant(sa.String(64), "mysql", "mariadb"), nullable=True),
         sa.Column("passwd", sa.Text(), nullable=True),
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column("bio", sa.Text(), nullable=False),
@@ -45,7 +45,7 @@ def upgrade() -> None:
         sa.Column("training_energy", sa.Integer(), nullable=False),
         sa.Column("training_energy_max", sa.Integer(), nullable=False),
         sa.Column("friend_max", sa.Integer(), nullable=False),
-        sa.Column("invite_code", sa.Text(), nullable=False),
+        sa.Column("invite_code", sa.Text().with_variant(sa.String(16), "mysql", "mariadb"), nullable=False),
         sa.Column("insert_date", sa.BigInteger().with_variant(sa.INTEGER(), "sqlite"), nullable=False),
         sa.Column("update_date", sa.BigInteger().with_variant(sa.INTEGER(), "sqlite"), nullable=False),
         sa.Column("tutorial_state", sa.Integer(), nullable=False),

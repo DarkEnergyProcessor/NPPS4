@@ -22,7 +22,9 @@ SALT_SIZE = 16
 
 class User(common.Base, kw_only=True):
     id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
-    key: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(default=None, index=True)
+    key: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(
+        sqlalchemy.String(64), default=None, index=True
+    )
     passwd: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(default=None)
     locked: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
     transfer_sha1: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(default=None, index=True)
@@ -50,7 +52,7 @@ class User(common.Base, kw_only=True):
     training_energy_max: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=3)
     friend_max: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(default=10)
     invite_code: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(
-        default="", index=True
+        sqlalchemy.String(16), default="", index=True
     )  # Note: We can't mark this field as unique as their computation depends on `id`.
     insert_date: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, default_factory=util.time)
     update_date: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(
