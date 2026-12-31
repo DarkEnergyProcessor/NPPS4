@@ -41,7 +41,7 @@ def upgrade() -> None:
     op.create_table(
         "session",
         sa.Column("id", sa.BigInteger().with_variant(sa.INTEGER(), "sqlite"), nullable=False),
-        sa.Column("token", sa.Text(), nullable=False),
+        sa.Column("token", sa.Text().with_variant(sa.String(64), "mysql", "mariadb"), nullable=False),
         sa.Column("user_id", sa.BigInteger().with_variant(sa.INTEGER(), "sqlite"), nullable=True),
         sa.Column("client_key", sa.LargeBinary(), nullable=False),
         sa.Column("server_key", sa.LargeBinary(), nullable=False),

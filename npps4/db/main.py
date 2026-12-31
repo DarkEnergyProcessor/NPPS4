@@ -27,7 +27,9 @@ class User(common.Base, kw_only=True):
     )
     passwd: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(default=None)
     locked: sqlalchemy.orm.Mapped[bool] = sqlalchemy.orm.mapped_column(default=False)
-    transfer_sha1: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(default=None, index=True)
+    transfer_sha1: sqlalchemy.orm.Mapped[str | None] = sqlalchemy.orm.mapped_column(
+        sqlalchemy.String(40), default=None, index=True
+    )
 
     name: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(default="Kemp")
     bio: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(default="Hello!")
@@ -86,7 +88,7 @@ class User(common.Base, kw_only=True):
 
 class Session(common.Base, kw_only=True):
     id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
-    token: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(unique=True)
+    token: sqlalchemy.orm.Mapped[str] = sqlalchemy.orm.mapped_column(sqlalchemy.String(64), unique=True)
     user_id: sqlalchemy.orm.Mapped[int | None] = sqlalchemy.orm.mapped_column(
         common.IDInteger, sqlalchemy.ForeignKey(User.id), index=True
     )
@@ -469,7 +471,9 @@ class NotesListBackup(common.Base, kw_only=True):
     id: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, init=False, primary_key=True)
 
     crc32: sqlalchemy.orm.Mapped[int] = sqlalchemy.orm.mapped_column(common.IDInteger, index=True)  # Fast lookup
-    sha256: sqlalchemy.orm.Mapped[bytes] = sqlalchemy.orm.mapped_column(unique=True)  # Raw SHA256
+    sha256: sqlalchemy.orm.Mapped[bytes] = sqlalchemy.orm.mapped_column(
+        sqlalchemy.LargeBinary(32).with_variant(sqlalchemy.BINARY(32), "mysql", "mariadb"), unique=True
+    )  # Raw SHA256
     notes_list: sqlalchemy.orm.Mapped[bytes] = sqlalchemy.orm.mapped_column()  # GZip compressed notes list
 
 
